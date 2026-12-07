@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0f12">
+<title>Tundra OBD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE: a modern truck instrument cluster — calm, glanceable, loud only when something is wrong
+   IDEA: the dash display of a 2018 Tundra reimagined: truck in the middle, readings around it
+   PICTURE: top-down truck with rolling wheels, tire pressures at the corners, tilting profile for grade
+   COLOUR: deep graphite night ground, teal for live values, amber/red only for warnings
+   TYPE/LAYOUT: Inter, tabular numbers; pill tabs on wide screens, bottom tab bar on phones */
+:root{--bg:#090c11;--bg2:#0f141b;--panel:rgba(255,255,255,.045);--panel2:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--ink:#eef2f6;--dim:#8d98a7;--live:#39d9c4;--live2:#2bb3ff;--ok:#3ddc84;--warn:#ffb547;--bad:#ff5a5f;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#13202a 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#151a26 0%,transparent 55%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600;transition:background .15s,border-color .15s,transform .1s}
+button:hover{background:rgba(255,255,255,.11)}button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+button.pri{background:linear-gradient(135deg,#1fb9a6,#178fd0);border-color:transparent;color:#041015}button.pri:hover{filter:brightness(1.08)}
+button.dng{background:rgba(255,90,95,.14);border-color:rgba(255,90,95,.45);color:#ffb3b5}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:44px;width:100%}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px max(2.5vw,14px);position:sticky;top:0;z-index:5;background:rgba(9,12,17,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0 6px 0 0;white-space:nowrap;font-weight:800;letter-spacing:-.01em}
+header h1 span{background:linear-gradient(135deg,var(--live),var(--live2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.st{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#4a5260}.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}.dot.busy{background:var(--warn)}
+.grow{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px max(2.5vw,14px);scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:none;background:transparent;border-color:transparent;color:var(--dim);font-weight:600;border-radius:999px;padding:8px 16px}
+nav button.act{background:rgba(57,217,196,.12);color:var(--live);border-color:rgba(57,217,196,.35)}
+main{padding:10px max(2.5vw,14px) 48px;max-width:1440px;margin:0 auto}
+.view{display:none}.view.act{display:block;animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.tile .k{color:var(--dim);font-size:12.5px;font-weight:500;letter-spacing:.01em}.tile .v{font-size:clamp(24px,3.4vw,34px);font-weight:700;line-height:1.15;letter-spacing:-.02em}.tile .u{font-size:13px;color:var(--dim);margin-left:4px;font-weight:500}
+.tile.warn{border-color:rgba(255,181,71,.6);background:rgba(255,181,71,.07)}.tile.warn .v{color:var(--warn)}
+.tile.bad{border-color:rgba(255,90,95,.7);background:rgba(255,90,95,.1)}.tile.bad .v{color:var(--bad)}.tile.na .v{color:#465060}
+.dash{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);margin-bottom:14px;align-items:stretch}
+.dash .col{display:grid;gap:14px;align-content:start}
+@media(max-width:1100px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dash .mid{grid-column:1/-1;order:-1}}
+@media(max-width:640px){.dash{grid-template-columns:minmax(0,1fr)}}
+.gauge svg{width:100%;height:auto;display:block}
+.alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.alert{padding:12px 16px;border-radius:14px;background:rgba(255,90,95,.14);border:1px solid rgba(255,90,95,.6);font-weight:600}
+.alert.w{background:rgba(255,181,71,.12);border-color:rgba(255,181,71,.6)}
+h2{font-size:18px;margin:2px 0 10px;font-weight:700;letter-spacing:-.01em}h3{font-size:14px;margin:0 0 8px;color:var(--dim);font-weight:600}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--dim);font-weight:600;font-size:13px}
+.num{text-align:right;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.muted{color:var(--dim);font-size:14px}.small{font-size:13px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:rgba(61,220,132,.4);background:rgba(61,220,132,.08)}.pill.no{color:var(--warn);border-color:rgba(255,181,71,.45);background:rgba(255,181,71,.08)}.pill.na{color:#7b8594}
+.code{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--live)}
+pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:10px;max-height:340px;overflow:auto;font-size:12.5px;white-space:pre-wrap;margin:0}
+label.f{display:block;font-size:13px;color:var(--dim);font-weight:500}label.f input,label.f select{margin-top:4px;color:var(--ink)}
+.form{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+dialog{background:#141a22;color:var(--ink);border:1px solid var(--line);border-radius:20px;max-width:440px;width:92vw;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.big{font-size:clamp(40px,8vw,60px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.sim{background:rgba(255,181,71,.14);color:#ffd27a;border:1px solid rgba(255,181,71,.4);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;display:none}
+.seg{display:inline-flex;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{min-height:36px;padding:6px 14px;border-radius:999px;background:transparent;border:0;color:var(--dim)}
+.seg button.act{background:linear-gradient(135deg,#1fb9a6,#178fd0);color:#041015}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim)}.kv b{color:var(--ink);font-weight:700}
+@media(max-width:700px){
+  nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(9,12,17,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  main{padding-bottom:90px}header h1{font-size:17px}}
+#truck .whl.drv .rim{stroke:var(--live);stroke-width:3;filter:url(#glow)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tundra <span>OBD</span></h1>
+  <span class="st"><span id="dot" class="dot"></span><span id="stat">Not connected</span></span>
+  <span id="simTag" class="sim">SIMULATION — not real truck data</span>
+  <span class="grow"></span>
+  <select id="via" aria-label="Connection type" style="width:auto">
+    <option value="ble">Bluetooth LE adapter</option>
+    <option value="serial">USB / COM port (Windows)</option>
+    <option value="sim">Simulator (no truck)</option>
+  </select>
+  <button id="btnConn" class="pri">Connect</button>
+</header>
+<nav id="tabs">
+  <button data-v="dash" class="act">Dashboard</button>
+  <button data-v="diag">Diagnostics</button>
+  <button data-v="eco">Fuel saver</button>
+  <button data-v="trip">Trip &amp; maintenance</button>
+  <button data-v="man">Manual</button>
+  <button data-v="lab">Toyota PIDs</button>
+  <button data-v="log">Log &amp; console</button>
+  <button data-v="set">Settings</button>
+</nav>
+<main>
+
+<section id="v-dash" class="view act">
+  <div id="envWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
+  <div id="alerts" class="alerts"></div>
+  <div class="dash">
+    <div class="col">
+      <div class="card gauge"><svg id="gRpm" viewBox="0 0 300 190" role="img" aria-label="Engine RPM"></svg></div>
+      <div class="card gauge"><svg id="gSpd" viewBox="0 0 300 190" role="img" aria-label="Vehicle speed"></svg></div>
+    </div>
+    <div class="card mid" style="display:flex;flex-direction:column;gap:8px">
+      <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Truck</h2>
+        <div class="seg" id="drvSeg" role="group" aria-label="Drive mode"><button data-d="2WD">2WD</button><button data-d="4H">4H</button><button data-d="4L">4L</button></div></div>
+      <svg id="truck" viewBox="0 0 420 500" style="width:100%;max-height:560px" role="img" aria-label="Top view of the truck with tire pressures">
+        <defs>
+          <linearGradient id="gBody" x1="0" x2="1"><stop offset="0" stop-color="#2a3442"/><stop offset=".5" stop-color="#4a5a6e"/><stop offset="1" stop-color="#2a3442"/></linearGradient>
+          <linearGradient id="gGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3a4a"/><stop offset="1" stop-color="#0b141d"/></linearGradient>
+          <linearGradient id="gBed" x1="0" x2="1"><stop offset="0" stop-color="#151b23"/><stop offset=".5" stop-color="#202833"/><stop offset="1" stop-color="#151b23"/></linearGradient>
+          <pattern id="trF" width="30" height="10" patternUnits="userSpaceOnUse"><rect width="30" height="10" fill="#14181e"/><path d="M2 2h26M6 7h18" stroke="#3a434f" stroke-width="2.4" stroke-linecap="round"/></pattern>
+          <pattern id="trR" width="30" height="10" patternUnits="userSpaceOnUse"><rect width="30" height="10" fill="#14181e"/><path d="M2 2h26M6 7h18" stroke="#3a434f" stroke-width="2.4" stroke-linecap="round"/></pattern>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <ellipse cx="210" cy="262" rx="120" ry="236" fill="#000" opacity=".35"/>
+        <g id="wFL" class="whl"><rect x="118" y="88" width="30" height="66" rx="9" fill="url(#trF)"/><rect class="rim" x="118" y="88" width="30" height="66" rx="9" fill="none" stroke="#56606d" stroke-width="2"/></g>
+        <g id="wFR" class="whl"><rect x="272" y="88" width="30" height="66" rx="9" fill="url(#trF)"/><rect class="rim" x="272" y="88" width="30" height="66" rx="9" fill="none" stroke="#56606d" stroke-width="2"/></g>
+        <g id="wRL" class="whl"><rect x="118" y="352" width="30" height="66" rx="9" fill="url(#trR)"/><rect class="rim" x="118" y="352" width="30" height="66" rx="9" fill="none" stroke="#56606d" stroke-width="2"/></g>
+        <g id="wRR" class="whl"><rect x="272" y="352" width="30" height="66" rx="9" fill="url(#trR)"/><rect class="rim" x="272" y="352" width="30" height="66" rx="9" fill="none" stroke="#56606d" stroke-width="2"/></g>
+        <g id="tvDraw">
+        <!-- body: crew cab full-size pickup, front at top -->
+        <path d="M150 40 Q150 26 168 24 L252 24 Q270 26 270 40 L276 70 L280 160 L280 300 L278 470 Q278 482 266 482 L154 482 Q142 482 142 470 L140 300 L140 160 L144 70 Z" fill="url(#gBody)" stroke="#0b0f14" stroke-width="2"/>
+        <path d="M140 80 Q130 120 140 162 M280 80 Q290 120 280 162 M140 340 Q130 385 140 430 M280 340 Q290 385 280 430" fill="none" stroke="#202831" stroke-width="10" stroke-linecap="round"/>
+        <rect x="158" y="18" width="104" height="18" rx="5" fill="#0e1319" stroke="#6b7684" stroke-width="1.5"/>
+        <path d="M162 23h96M162 27h96M162 31h96" stroke="#2f3844" stroke-width="1.5"/>
+        <rect x="146" y="30" width="22" height="12" rx="4" fill="#cfe9ff" opacity=".85"/><rect x="252" y="30" width="22" height="12" rx="4" fill="#cfe9ff" opacity=".85"/>
+        <path d="M172 50 L248 50 M168 70 L176 140 M252 70 L244 140 M210 52 L210 140" stroke="#5d6b7c" stroke-width="1.4" opacity=".7"/>
+        <path d="M150 146 L270 146 L262 182 L158 182 Z" fill="url(#gGlass)" stroke="#0b0f14"/>
+        <path d="M162 150 L220 150 L198 178 L166 178 Z" fill="#7fe6ff" opacity=".12"/>
+        <rect x="152" y="182" width="116" height="108" rx="10" fill="#384555" stroke="#0b0f14"/>
+        <rect x="176" y="196" width="68" height="46" rx="6" fill="#0f1a24" stroke="#536273"/>
+        <path d="M152 236 h-6 M268 236 h6" stroke="#0b0f14" stroke-width="2"/>
+        <path d="M146 168 L118 160 L118 176 L146 182 Z M274 168 L302 160 L302 176 L274 182 Z" fill="#323d4b" stroke="#0b0f14"/>
+        <path d="M156 290 L264 290 L262 300 L158 300 Z" fill="url(#gGlass)"/>
+        <rect x="152" y="306" width="116" height="164" rx="4" fill="url(#gBed)" stroke="#0b0f14" stroke-width="2"/>
+        <path d="M170 312 v152 M190 312 v152 M210 312 v152 M230 312 v152 M250 312 v152" stroke="#2a323d" stroke-width="2"/>
+        <rect x="152" y="470" width="116" height="10" rx="3" fill="#2b3541"/>
+        <rect x="146" y="472" width="14" height="8" rx="2" fill="#ff4d4d" opacity=".8"/><rect x="260" y="472" width="14" height="8" rx="2" fill="#ff4d4d" opacity=".8"/>
+        </g>
+        <g id="tvPhotoG" style="display:none"><image id="tvImg" preserveAspectRatio="none"/></g>
+        <text id="lowTag" x="210" y="404" text-anchor="middle" font-size="16" font-weight="800" fill="#ffb547" opacity="0">4WD LOW</text>
+        <g font-family="Inter,system-ui,sans-serif" text-anchor="middle">
+          <g id="tpFL"><rect x="10" y="94" width="96" height="54" rx="12" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.12)"/><text x="58" y="113" font-size="11" fill="#8d98a7">Front left</text><text class="tv" x="58" y="138" font-size="22" font-weight="700" fill="#eef2f6">—</text></g>
+          <g id="tpFR"><rect x="314" y="94" width="96" height="54" rx="12" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.12)"/><text x="362" y="113" font-size="11" fill="#8d98a7">Front right</text><text class="tv" x="362" y="138" font-size="22" font-weight="700" fill="#eef2f6">—</text></g>
+          <g id="tpRL"><rect x="10" y="358" width="96" height="54" rx="12" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.12)"/><text x="58" y="377" font-size="11" fill="#8d98a7">Rear left</text><text class="tv" x="58" y="402" font-size="22" font-weight="700" fill="#eef2f6">—</text></g>
+          <g id="tpRR"><rect x="314" y="358" width="96" height="54" rx="12" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.12)"/><text x="362" y="377" font-size="11" fill="#8d98a7">Rear right</text><text class="tv" x="362" y="402" font-size="22" font-weight="700" fill="#eef2f6">—</text></g>
+        </g>
+      </svg>
+      <details id="tvBox"><summary class="muted small" style="cursor:pointer;padding:4px 0">Top-view photo</summary>
+        <p class="muted small" style="margin:6px 0">Use your own top-down photo (drone shot, or a picture from a balcony or roof). Use the controls to line it up with the wheels.</p>
+        <div class="row"><label style="display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:14px">Choose top-view photo<input id="tvIn" type="file" accept="image/*" style="display:none"></label>
+          <select id="tvRot" style="width:auto;min-height:40px" aria-label="Rotate photo"><option value="0">Front at top</option><option value="90">Rotate 90° right</option><option value="180">Rotate 180°</option><option value="270">Rotate 90° left</option></select>
+          <button id="tvDel" style="min-height:40px">Remove photo</button></div>
+        <div class="form" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+          <label class="f">Size<input id="tvS" type="range" min="50" max="200" value="100"></label>
+          <label class="f">Left / right<input id="tvX" type="range" min="-120" max="120" value="0"></label>
+          <label class="f">Up / down<input id="tvY" type="range" min="-200" max="200" value="0"></label>
+          <label class="f" style="display:flex;align-items:center;gap:8px;margin-top:18px"><input id="tvW" type="checkbox" style="width:22px;min-height:22px" checked> Draw wheels on top</label>
+        </div>
+      </details>
+      <div class="kv"><span>Drive mode</span><b id="drvSrc">tap to set</b></div>
+      <div class="kv"><span>Front wheel angle</span><b id="steerTxt">—</b></div>
+      <div class="kv"><span>Steering wheel</span><b id="steerWTxt">—</b></div>
+      <p class="muted small" id="truckNote" style="margin:0">Tire pressures and wheel angle appear once you pin them on the Toyota PIDs tab. Tap your drive mode above.</p>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Incline</h2><span id="incSrc" class="pill na">off</span></div>
+        <svg id="incSide" viewBox="0 0 360 200" style="width:100%" role="img" aria-label="Truck side view tilted to the current grade">
+          <defs><linearGradient id="gSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55667a"/><stop offset="1" stop-color="#28323e"/></linearGradient></defs>
+          <g id="incG">
+            <rect x="-200" y="166" width="760" height="200" fill="rgba(57,217,196,.08)"/><line x1="-200" y1="166" x2="560" y2="166" stroke="#39d9c4" stroke-width="2"/>
+            <image id="incImg" x="20" y="18" width="320" height="150" preserveAspectRatio="xMidYMax meet" style="display:none"/>
+            <g id="incDraw"><path d="M40 150 L40 104 L150 104 L154 62 L172 50 L236 50 L264 80 L310 87 Q318 90 319 98 L322 124 L322 150 Z" fill="url(#gSide)" stroke="#0b0f14" stroke-width="2"/>
+            <path d="M160 64 L174 56 L230 56 L254 80 L160 80 Z" fill="#0f1c27" stroke="#0b0f14"/><path d="M206 56 V80" stroke="#28323e" stroke-width="4"/>
+            <rect x="314" y="104" width="10" height="16" rx="2" fill="#0e1319"/><rect x="34" y="112" width="8" height="12" rx="2" fill="#ff4d4d" opacity=".8"/>
+            <circle cx="100" cy="150" r="27" fill="#14181e" stroke="#56606d" stroke-width="3"/><circle cx="100" cy="150" r="11" fill="#3a434f"/>
+            <circle cx="266" cy="150" r="27" fill="#14181e" stroke="#56606d" stroke-width="3"/><circle cx="266" cy="150" r="11" fill="#3a434f"/></g>
+          </g>
+        </svg>
+        <div class="row" style="margin:2px 0;justify-content:space-between;align-items:baseline">
+          <div><div class="big" id="gradeTxt">—</div><div class="muted small">grade</div></div>
+          <div style="text-align:right"><div style="font-size:24px;font-weight:700" id="pitchTxt">—</div><div class="muted small">pitch</div></div>
+          <div style="text-align:right"><div style="font-size:24px;font-weight:700" id="rollTxt">—</div><div class="muted small" id="rollLbl">side tilt</div></div>
+        </div>
+        <div class="row" style="margin-top:0"><label style="display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:14px">Use my truck photo<input id="phIn" type="file" accept="image/*" style="display:none"></label>
+          <select id="phDir" style="width:auto;min-height:40px" aria-label="Which way the truck faces in the photo"><option value="r">Photo: front faces right</option><option value="l">Photo: front faces left</option></select><button id="phDel" style="min-height:40px">Remove photo</button></div>
+        <div class="row"><button id="incOn" class="pri">Turn on incline</button><button id="incLevel">Set level</button>
+          <select id="incMount" style="width:auto" aria-label="How the device is mounted"><option value="up">Device upright, screen facing you</option><option value="flat">Device flat, top toward front</option></select></div>
+        <details id="tcBox" style="margin:4px 0 8px"><summary class="muted small" style="cursor:pointer;padding:4px 0">Use the truck's own tilt sensor (automatic setup)</summary>
+          <ol class="small muted" style="padding-left:18px;margin:6px 0">
+            <li>Mount the phone firmly, tap <b>Turn on incline</b>, park on level ground and tap <b>Set level</b>.</li>
+            <li>Connect to the truck (key on is enough), then tap <b>Start</b>.</li>
+            <li>Stop on a slope or ramp, nose up then nose down. For side tilt, also stop with two wheels on a curb. The app only records while stopped.</li>
+            <li>It finishes on its own once it has enough angle. You don't enter anything.</li>
+          </ol>
+          <div class="row"><button id="tcGo" class="pri">Start</button><button id="tcStop">Finish now</button><button id="tcForget">Forget</button></div>
+          <div id="tcStat" class="small muted"></div>
+        </details>
+        <p class="muted small" id="incNote" style="margin:0">Uses this device's motion sensor, so mount it firmly. Park on level ground, then tap <b>Set level</b>. While driving, the app removes the push of speeding up and braking using OBD speed.</p>
+      </div>
+    </div>
+  </div>
+  <div id="tiles" class="tiles"></div>
+  <p class="muted small" id="dashNote">Tiles show "—" until the truck reports that value. Values the truck doesn't support stay grey.</p>
+</section>
+
+<section id="v-diag" class="view">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Trouble codes</h2>
+      <div class="row">
+        <button id="btnCodes" class="pri">Read codes</button>
+        <button id="btnClear" class="dng">Clear codes…</button>
+      </div>
+      <div id="milLine" class="muted"></div>
+      <div id="codes"><p class="muted">Connect, then read codes. Stored, pending and permanent codes are all checked.</p></div>
+    </div>
+    <div class="card">
+      <h2>Emissions readiness</h2>
+      <div class="row"><button id="btnReady">Check readiness</button></div>
+      <div id="ready"><p class="muted">Shows which self-tests (monitors) have finished. Incomplete monitors can fail an inspection even with no codes.</p></div>
+    </div>
+    <div class="card">
+      <h2>Health checks</h2>
+      <p class="muted small">Rules of thumb from live data while driving. They are hints for where to look, not a diagnosis. Confirm with the Toyota repair manual.</p>
+      <div id="health"><p class="muted">Needs a few minutes of live data.</p></div>
+    </div>
+    <div class="card">
+      <h2>Vehicle info</h2>
+      <div class="row"><button id="btnVin">Read VIN</button></div>
+      <table id="vinfo"><tbody></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section id="v-eco" class="view">
+  <div class="card" style="margin-bottom:12px">
+    <h2>Fuel saver</h2>
+    <div class="muted small">Instant MPG compared with this trip's average</div>
+    <div style="position:relative;height:46px;background:#0f1318;border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden">
+      <div id="ecoBar" style="position:absolute;inset:0 auto 0 0;width:0;background:var(--live);opacity:.85"></div>
+      <div id="ecoAvg" style="position:absolute;top:0;bottom:0;width:3px;background:#fff;left:0"></div>
+      <div id="ecoTxt" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:700;font-size:20px"></div>
+    </div>
+    <div class="muted small">Scale 0–30 MPG. The white line is your trip average. Staying right of it means you're beating your average.</div>
+  </div>
+  <div class="tiles" id="ecoTiles"></div>
+  <div class="card" style="margin-top:12px">
+    <h3>What actually moves MPG (U.S. DOE / fueleconomy.gov)</h3>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li>Aggressive driving (speeding, hard acceleration and braking) cuts mileage by roughly 15–30% on the highway and 10–40% in stop-and-go traffic.</li>
+      <li>Above 50 mph, each extra 5 mph costs about 7%.</li>
+      <li>Idling burns a quarter to half a gallon an hour, more with a big engine and the A/C on.</li>
+      <li>Fixing an out-of-tune engine improves efficiency about 4% on average. Fuel trims near 0% mean the engine is running clean.</li>
+      <li>Correct tire pressure is worth up to about 3%.</li>
+    </ul>
+    <p class="muted small">Hard-acceleration and hard-stop counts use a rule of thumb: a speed change of 7 mph or more in one second.</p>
+  </div>
+</section>
+
+<section id="v-trip" class="view">
+  <div class="grid g2">
+    <div class="card">
+      <h2>This trip</h2>
+      <div class="tiles" id="tripTiles"></div>
+      <div class="row"><button id="btnTripReset">Reset trip</button></div>
+      <p class="muted small">Distance comes from adding up vehicle speed over time. Fuel comes from mass air flow (or the fuel-rate value if the truck reports it). Both are estimates.</p>
+    </div>
+    <div class="card">
+      <h2>Odometer (estimated)</h2>
+      <div class="big" id="odo">—</div>
+      <p class="muted small" id="odoSrc">Set your real odometer below. The app adds the miles it measures while connected. Miles driven with the app off aren't counted, so re-sync now and then.</p>
+      <div class="row"><input id="odoIn" type="number" inputmode="numeric" placeholder="Current odometer (mi)" style="max-width:240px"><button id="btnOdo">Set</button></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Maintenance</h2>
+    <p class="muted small">Enter the intervals from your Toyota Warranty &amp; Maintenance Guide (or your own). "Last done" uses the estimated odometer.</p>
+    <div style="overflow-x:auto"><table id="mtab"><thead><tr><th>Item</th><th class="num">Every (mi)</th><th class="num">Every (months)</th><th>Last done (mi / date)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row"><input id="mNew" placeholder="Add item, e.g. Differential fluid" style="max-width:320px"><button id="btnMAdd">Add</button></div>
+    <div class="row"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
+    <p class="muted small">Source: Toyota 2018 Tundra FFV Warranty &amp; Maintenance Guide (TIS). Toyota says to add the towing and dirt-road items only if most of your driving is done that way.</p>
+  </div>
+</section>
+
+<section id="v-man" class="view">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Service manual</h2>
+      <p class="muted small">Load the repair manual PDFs you have for your truck. They're saved automatically in this browser on this device, so you load each one once. Search works offline after that. Each trouble code on the Diagnostics tab gets a "Manual" button that jumps here.</p>
+      <div class="row"><label class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:10px;background:#11505c;border:1px solid #1b7a8b;cursor:pointer">Add PDF…<input id="manFile" type="file" accept="application/pdf,.pdf" multiple style="display:none"></label><span id="manProg" class="muted small"></span></div>
+      <div id="manList"></div>
+      <p id="manStore" class="muted small"></p>
+      <details class="small" style="margin-top:8px"><summary>Where to get the manual</summary>
+        <ul style="padding-left:18px;margin:6px 0">
+          <li><b>Toyota TIS</b> (techinfo.toyota.com): the official factory repair manual, wiring diagrams and service bulletins. A 2-day Standard subscription is $30. Save the sections you need as PDF while it's active.</li>
+          <li><b>Chilton Library</b>: free with a library card at many public libraries. Covers repair steps, maintenance schedules, TSBs and recalls. Print pages to PDF.</li>
+          <li>Your owner's manual and the Warranty &amp; Maintenance Guide (PDFs from Toyota's owner site).</li>
+        </ul></details>
+    </div>
+    <div class="card">
+      <h2>Search</h2>
+      <div class="row"><input id="manQ" placeholder="e.g. P0171, torque spark plug, oil capacity" style="flex:1;min-width:200px"><button id="manGo" class="pri">Search</button></div>
+      <div class="row" id="manChips"></div>
+      <div id="manRes" class="small"><p class="muted">No manual loaded yet.</p></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px" id="manViewCard" hidden>
+    <div class="row"><b id="manTitle" class="grow"></b><button id="manPrev">◀ Page</button><span id="manPg" class="muted"></span><button id="manNext">Page ▶</button><button id="manZo">−</button><button id="manZi">+</button></div>
+    <div style="overflow:auto;max-height:80vh;background:#fff;border-radius:8px"><canvas id="manCanvas" style="display:block;margin:0 auto"></canvas></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Safety recalls (NHTSA)</h2>
+    <div class="row"><input id="rcYear" value="2018" style="width:90px"><input id="rcModel" value="Tundra" style="width:140px"><button id="btnRecall">Check recalls</button></div>
+    <div id="recalls" class="small"><p class="muted">Lists every recall NHTSA has on file for the model year. Whether your truck's recall was already done depends on its VIN: check it at nhtsa.gov/recalls or with a Toyota dealer.</p></div>
+  </div>
+</section>
+
+<section id="v-lab" class="view">
+  <div class="card">
+    <h2>Toyota-specific data: transmission temp, tire pressure, steering angle</h2>
+    <p class="muted small">These live in Toyota's own modules, not standard OBD2. The presets come from owners of other Toyotas (Tacoma, 4Runner, Prius, GX) and are <b>not verified on a 2018 Tundra</b>. Test each one with the engine running and compare against something you trust: trans temp should sit near coolant temp once warm, tire pressure should match your dash or a gauge, and steering should read 0 with the wheel straight. Then pin it.</p>
+    <div class="form">
+      <label class="f">Preset<select id="lPre"></select></label>
+      <label class="f">Module (header)<input id="lHdr" placeholder="7E1"></label>
+      <label class="f">Request (hex)<input id="lCmd" placeholder="221627"></label>
+      <label class="f">Formula (A, B, C… = data bytes)<input id="lFx" placeholder="(A*459/255)+(B*1.6/255)-40"></label>
+      <label class="f">Result unit<select id="lUnit"><option value="F">°F</option><option value="C">°C</option><option value="deg">degrees</option><option value="psi">psi</option><option value="bar">bar</option><option value="kPa">kPa</option></select></label>
+      <label class="f">Setup commands (before)<input id="lInit" placeholder="e.g. ATCEA2A;ATTA2A"></label>
+      <label class="f">Cleanup commands (after)<input id="lDone" placeholder="e.g. ATCEA"></label>
+    </div>
+    <div class="row"><button id="btnLab" class="pri">Test once</button>
+      <select id="lSlot" style="width:auto" aria-label="Where to pin it"><option value="TT">Pin to: Transmission temp</option><option value="STEER">Pin to: Steering angle</option><option value="FL">Pin to: Tire front left</option><option value="FR">Pin to: Tire front right</option><option value="RL">Pin to: Tire rear left</option><option value="RR">Pin to: Tire rear right</option></select>
+      <button id="btnPin">Pin</button></div>
+    <div id="pinList"></div>
+    <pre id="labOut">Result shows here.</pre>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Find it on your truck: 4WD position, tilt sensor and more</h2>
+    <p class="muted small">Toyota hasn't published where the 4WD position lives, so this finds it on your truck. Park safely with the engine running. Use 4L only when stopped, the way Toyota says to shift into it.</p>
+    <ol class="small muted" style="padding-left:18px;margin:6px 0">
+      <li>Leave <b>All modules</b> picked and tap <b>Scan</b>. It looks for every data block each module answers.</li>
+      <li>In 2WD, type "2WD" as the label and tap <b>Take snapshot</b>.</li>
+      <li>Shift to 4H, label it "4H", snapshot. Then do the same for 4L.</li>
+      <li>The table shows values that changed with each shift and stayed steady otherwise. Tap <b>Use as 4WD status</b> on the best match. If nothing shows up, tap <b>Copy report for Claude</b> and paste it in the chat.</li>
+    </ol>
+    <p class="muted small" style="margin:4px 0">Tip: after each shift, wait until the 4WD light on the dash stops flashing before taking the snapshot. If it keeps flashing, roll a few feet so the transfer case can engage.</p>
+    <div class="row"><select id="dMod" style="width:auto"><option value="ALL">All modules (best for 4WD, takes a few minutes)</option><option value="7B0">ABS / stability control (7B0)</option><option value="7E0">Engine (7E0)</option><option value="7E1">Transmission (7E1)</option><option value="7C0">Gauge cluster (7C0)</option><option value="CUSTOM">Other module…</option></select>
+      <input id="dHdr" placeholder="Header, e.g. 7A1" style="max-width:150px;display:none">
+      <button id="dScan" class="pri">Scan</button><span id="dProg" class="muted small"></span></div>
+    <div class="row"><input id="dLabel" placeholder="Label, e.g. 2WD" style="max-width:180px"><button id="dSnap">Take snapshot</button><button id="dClear">Clear</button>
+      <select id="dWatch" style="width:auto"><option value="">Watch a block live…</option></select></div>
+    <div class="row"><button id="dCopy">Copy report for Claude</button><button id="dSave">Save report</button><span id="dRepNote" class="muted small"></span></div>
+    <div id="dSnaps" class="small muted"></div>
+    <div id="dDiff" style="overflow-x:auto"></div>
+    <pre id="dLive" style="display:none;margin-top:8px"></pre>
+  </div>
+</section>
+
+<section id="v-log" class="view">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Data log</h2>
+      <div class="row"><button id="btnLog">Start logging</button><button id="btnCsv">Save CSV</button><button id="btnCopy">Copy CSV</button><span id="logN" class="muted"></span></div>
+      <p class="muted small">Logs one row per update cycle. Open the CSV in Excel to chart a drive.</p>
+    </div>
+    <div class="card">
+      <h2>Send a command</h2>
+      <div class="row"><input id="rawIn" placeholder="e.g. 010C or ATRV" style="max-width:240px"><button id="btnRaw">Send</button></div>
+      <p class="muted small">For testing. Read-only requests (mode 01, 09, AT commands) are safe. Don't send commands you don't recognize.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>Adapter console</h3><pre id="con"></pre></div>
+</section>
+
+<section id="v-set" class="view">
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="form">
+      <label class="f">Units<select id="sUnits"><option value="us">US (mph, °F, gal)</option><option value="metric">Metric</option></select></label>
+      <label class="f">Fuel tank size (gal)<input id="sTank" type="number" step="0.1"></label>
+      <label class="f">Gas price ($/gal)<input id="sGas" type="number" step="0.01"></label>
+      <label class="f">Air-fuel ratio for MPG<input id="sAfr" type="number" step="0.1"></label>
+      <label class="f">Fuel-use correction (% , + = more fuel)<input id="sMpgCor" type="number" step="1"></label>
+      <label class="f">Coolant warning (°F)<input id="sCool" type="number"></label>
+      <label class="f">Trans temp warning (°F)<input id="sTrans" type="number"></label>
+      <label class="f">Low voltage warning (V)<input id="sVolt" type="number" step="0.1"></label>
+      <label class="f">Steering ratio (Tundra 18.1 : 1)<input id="sRatio" type="number" step="0.1"></label>
+      <label class="f">Flip steering direction<select id="sSteerFlip"><option value="0">No</option><option value="1">Yes</option></select></label>
+      <label class="f">Low tire warning (psi, 0 = off)<input id="sTireLow" type="number" step="1"></label>
+      <label class="f">Flip side-tilt direction<select id="sRollFlip"><option value="0">No</option><option value="1">Yes</option></select></label>
+      <label class="f">USB baud rate<select id="sBaud"><option>38400</option><option>115200</option><option>9600</option><option>500000</option></select></label>
+      <label class="f">Keep screen on<select id="sWake"><option value="1">Yes</option><option value="0">No</option></select></label>
+    </div>
+    <div class="row"><button id="btnSave" class="pri">Save settings</button><span id="saveNote" class="muted"></span></div>
+    <p class="muted small">Settings, trip, odometer and maintenance are saved in this browser on this device only.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Spoken alerts</h2>
+    <p class="muted small">Alerts play through this device's media audio. If it's paired to the truck by Bluetooth and the radio is on the Bluetooth source, you'll hear them on the truck speakers. Safety alerts always speak. Coaching alerts are off unless you turn them on.</p>
+    <div class="row"><label class="row" style="margin:0;gap:6px"><input type="checkbox" id="alOn" style="width:22px;min-height:22px"> Alerts on</label>
+      <label class="row" style="margin:0;gap:6px"><input type="checkbox" id="alQuiet" style="width:22px;min-height:22px"> Quiet (mute coaching only)</label>
+      <button id="alTest">Test sound</button></div>
+    <div id="alList" class="form" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))"></div>
+    <h3 style="margin-top:14px">Hard acceleration sound</h3>
+    <div class="row">
+      <select id="alHardMode" style="width:auto"><option value="voice">Voice: "Easy on the throttle"</option><option value="tone">Warning tone</option><option value="song">My song</option></select>
+      <label style="display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:10px;background:#222832;border:1px solid var(--line);cursor:pointer">Choose song…<input id="alSong" type="file" accept="audio/*" style="display:none"></label>
+      <label class="f" style="width:150px">Play for (seconds)<input id="alClip" type="number" min="2" max="30"></label>
+      <button id="alHardTest">Test</button>
+    </div>
+    <p id="alSongNote" class="muted small"></p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Move to another device</h2>
+    <p class="muted small">Save one backup file with your manuals, maintenance history, odometer, settings and pinned Toyota PID. Copy it to the other device (USB stick, email, Google Drive, iCloud, OneDrive), open the app there, and tap Restore.</p>
+    <div class="row"><button id="btnBak" class="pri">Save backup (.zip)</button>
+      <label style="display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:10px;background:#222832;border:1px solid var(--line);cursor:pointer">Restore from backup…<input id="bakIn" type="file" accept=".zip,application/zip" style="display:none"></label>
+      <span id="bakNote" class="muted small"></span></div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgB" class="muted"></p><div class="row"><button id="dlgNo">Cancel</button><button id="dlgYes" class="dng">Yes</button></div></dialog>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k,d){try{const v=localStorage.getItem('tobd.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tobd.'+k,JSON.stringify(v))}catch(e){}}};
+const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1'},store.get('cfg',{}));
+const C2F=c=>c*9/5+32, KM2MI=0.621371;
+const conEl=$('con');let conLines=[];
+function clog(s){conLines.push(s);if(conLines.length>400)conLines=conLines.slice(-300);conEl.textContent=conLines.join('\n');conEl.scrollTop=conEl.scrollHeight}
+function ask(title,body){return new Promise(res=>{const d=$('dlg');$('dlgT').textContent=title;$('dlgB').textContent=body;const done=v=>{d.close();res(v)};$('dlgYes').onclick=()=>done(true);$('dlgNo').onclick=()=>done(false);d.showModal()})}
+
+/* ---------- transports ---------- */
+const BLE_SERVICES=[0xfff0,0xffe0,0x18f0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','0000ffe0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+class BleT{
+  async open(onData){
+    if(!navigator.bluetooth) throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge (Windows, Android), or Bluefy on iPad.');
+    this.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BLE_SERVICES});
+    this.dev.addEventListener('gattserverdisconnected',()=>this.onDrop&&this.onDrop());
+    const srv=await this.dev.gatt.connect();
+    // ask for each known OBD service by UUID first (works in Bluefy and Chrome), then fall back to listing all
+    let svcs=[];
+    for(const u of BLE_SERVICES){try{svcs.push(await srv.getPrimaryService(u))}catch(e){}}
+    if(!svcs.length){try{svcs=await srv.getPrimaryServices()}catch(e){}}
+    for(const s of svcs){
+      let chars=[];try{chars=await s.getCharacteristics()}catch(e){continue}
+      const n=chars.find(c=>c.properties.notify||c.properties.indicate);
+      const w=chars.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+      if(n&&w){this.rx=n;this.tx=w;break}
+    }
+    if(!this.rx) throw new Error('Connected, but this device has no serial-style Bluetooth service. Is it an OBD adapter?');
+    const dec=new TextDecoder();
+    this.rx.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value)));
+    await this.rx.startNotifications();
+    this.name=this.dev.name||'BLE adapter';
+  }
+  async write(s){const b=new TextEncoder().encode(s);for(let i=0;i<b.length;i+=20){const p=b.slice(i,i+20);if(this.tx.properties.writeWithoutResponse&&this.tx.writeValueWithoutResponse)await this.tx.writeValueWithoutResponse(p);else await this.tx.writeValue(p)}}
+  async close(){try{this.dev&&this.dev.gatt.connected&&this.dev.gatt.disconnect()}catch(e){}}
+}
+class SerT{
+  async open(onData){
+    if(!navigator.serial) throw new Error('This browser has no Web Serial. Use Chrome or Edge on Windows.');
+    this.port=await navigator.serial.requestPort();
+    await this.port.open({baudRate:+cfg.baud});
+    this.name='COM adapter @'+cfg.baud;this.alive=true;
+    const dec=new TextDecoderStream();this.pipe=this.port.readable.pipeTo(dec.writable).catch(()=>{});
+    this.reader=dec.readable.getReader();
+    (async()=>{try{while(this.alive){const {value,done}=await this.reader.read();if(done)break;if(value)onData(value)}}catch(e){}if(this.alive&&this.onDrop)this.onDrop()})();
+    this.writer=this.port.writable.getWriter();
+  }
+  async write(s){await this.writer.write(new TextEncoder().encode(s))}
+  async close(){this.alive=false;try{await this.reader.cancel()}catch(e){}try{this.writer.releaseLock()}catch(e){}try{await this.pipe}catch(e){}try{await this.port.close()}catch(e){}}
+}
+/* Simulator: pretends to be an ELM327 on a warm-ish 5.7L truck */
+class SimT{
+  async open(onData){this.cb=onData;this.t0=Date.now();this.name='Simulator';this.hdr='7DF'}
+  async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
+  async close(){}
+  state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;let kph=window.__simPark?0:cyc<15?0:cyc<45?(cyc-15)*3.2:cyc<90?96+6*Math.sin(t/4):cyc<110?Math.max(0,96-(cyc-90)*4.8):0;
+    const rpm=kph<1?640+Math.sin(t*3)*12:900+kph*15+Math.sin(t)*40;const cool=Math.min(90+Math.sin(t/30),20+t*1.2);
+    return{t,kph,rpm,cool,maf:rpm*0.009+kph*0.08,load:kph<1?22:30+kph/4,trans:Math.min(82,20+t*0.6)}}
+  frame(ecu,bytes){ // build ISO-TP frames, headers on, spaces on
+    if(bytes.length<=7) return ecu+' '+[bytes.length,...bytes].map(h2).join(' ');
+    const out=[];const L=bytes.length;out.push(ecu+' '+[0x10|(L>>8),L&255,...bytes.slice(0,6)].map(h2).join(' '));
+    let i=6,sn=1;while(i<L){out.push(ecu+' '+[0x20|(sn&15),...bytes.slice(i,i+7)].map(h2).join(' '));i+=7;sn++}return out.join('\r')}
+  reply(c){
+    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return'14.2V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
+    const s=this.state(),r=Math.round;
+    const m=c.slice(0,2),p=c.slice(2,4);
+    if(m==='01'){const v={'00':[0xBF,0xBF,0xB8,0x13],'20':[0x80,0x07,0xF0,0x19],'40':[0xFE,0xD0,0x80,0x00],
+      '01':[window.__simMil?0x81:0x00,0x07,0x65,0x04],'04':[r(s.load*2.55)],'05':[r(s.cool+40)],'06':[128+3],'07':[128+5],'08':[128+2],'09':[128+6],
+      '0B':[r(40+s.load/2)],'0C':[(r(s.rpm*4)>>8)&255,r(s.rpm*4)&255],'0D':[r(s.kph)],'0E':[r((10+64)*2)],'0F':[r(28+40)],
+      '10':[(r(s.maf*100)>>8)&255,r(s.maf*100)&255],'11':[r((12+s.kph/5)*2.55)],'1F':[0,r(s.t)&255],'21':[0,0],'2F':[r(0.62*255)],
+      '31':[0x0C,0x80],'33':[101],'42':[0x37,0x6E],'46':[r(25+40)]}[p];
+      if(!v)return'NO DATA';return this.frame('7E8',[0x41,parseInt(p,16),...v])}
+    if(c==='03')return this.frame('7E8',window.__simMil?[0x43,1,0x01,0x71]:[0x43,0]);
+    if(c==='07')return this.frame('7E8',[0x47,1,0x01,0x71]);
+    if(c==='0A')return this.frame('7E8',[0x4A,0]);
+    if(c==='04')return this.frame('7E8',[0x44]);
+    if(c==='0902'){const vin='5TFDY5F1XJX000000';return this.frame('7E8',[0x49,0x02,0x01,...[...vin].map(x=>x.charCodeAt(0))])}
+    if(this.hdr==='7B0'&&c==='2101'){const k=Math.round(s.kph);return this.frame('7B8',[0x61,0x01,k,k,k,k,0x00,0x00])}
+    if(this.hdr==='7B0'&&c==='2107'){const sb=x=>{const v=Math.round(x);return v<0?256+v:v};const pr=(window.__simPitch||0)*Math.PI/180,rr=(window.__simRoll||0)*Math.PI/180;
+      return this.frame('7B8',[0x61,0x07,sb(Math.sin(pr)*120+(Math.random()-.5)*2),sb(Math.sin(rr)*120+(Math.random()-.5)*2),Math.floor(Math.random()*256)])}
+    if(this.hdr==='7B0'&&c==='2109'){return this.frame('7B8',[0x61,0x09,0x12,window.__sim4wd||0x00,0x40,0x00])}
+    if(c==='2106'&&this.hdr==='7B0'){const ang=270*Math.sin(s.t/5),raw=Math.round(ang*10+32768);return this.frame('7B8',[0x61,0x06,0x00,raw>>8,raw&255])}
+    if(c==='2130'&&this.hdr==='750'&&this.cea){const b=[2.41,2.43,2.62,2.31].map(p=>Math.round((p+0.4829)/0.0172));return this.frame('758',[0x61,0x30,...b]).replace(/^758 /,'758 F1 ')}
+    if(c==='221627'&&this.hdr==='7E1'){const f=C2F(s.trans);const A=Math.max(0,Math.min(255,r((f+40)*255/459)));return this.frame('7E9',[0x62,0x16,0x27,A,0])}
+    return'NO DATA'}
+}
+const h2=n=>n.toString(16).toUpperCase().padStart(2,'0');
+
+/* ---------- ELM327 ---------- */
+const elm={t:null,buf:'',wait:null,q:Promise.resolve(),busy:false};
+function onData(s){elm.buf+=s;if(elm.buf.includes('>')){const r=elm.buf.slice(0,elm.buf.indexOf('>'));elm.buf=elm.buf.slice(elm.buf.indexOf('>')+1);if(elm.wait){const w=elm.wait;elm.wait=null;w(r)}}}
+function rawSend(cmd,ms=2500){return new Promise(async(res)=>{
+    if(!elm.t)return res('');
+    const to=setTimeout(()=>{if(elm.wait){elm.wait=null;clog('!! timeout '+cmd);res('TIMEOUT')}},ms);
+    elm.wait=r=>{clearTimeout(to);const clean=r.replace(/\r/g,'\n').split('\n').map(x=>x.trim()).filter(x=>x&&x!==cmd).join('\n');clog('> '+cmd+'\n'+clean);res(clean)};
+    try{await elm.t.write(cmd+'\r')}catch(e){clearTimeout(to);elm.wait=null;res('ERROR')}})}
+/* every adapter exchange goes through one queue so polling and buttons never interleave */
+function exclusive(fn){const job=elm.q.then(fn);elm.q=job.catch(()=>{});return job}
+function send(cmd,ms){return exclusive(()=>rawSend(cmd,ms))}
+/* Parse CAN 11-bit replies with headers on; reassemble ISO-TP; returns [{ecu, data:[bytes]}] */
+function parse(txt,ext){
+  const per={};const order=[];
+  for(const line of txt.split('\n')){
+    if(/NO DATA|SEARCHING|ERROR|UNABLE|STOPPED|\?|BUS/i.test(line))continue;
+    const tok=line.trim().split(/\s+/);if(tok.length<2)continue;
+    let ecu,bytes;
+    if(/^[0-9A-F]{3}$/i.test(tok[0])){ecu=tok[0].toUpperCase();bytes=tok.slice(1).map(x=>parseInt(x,16))}
+    else if(tok.length>4&&/^18$/i.test(tok[0])){ecu=tok.slice(0,4).join('');bytes=tok.slice(4).map(x=>parseInt(x,16))}
+    else continue;
+    if(ext)bytes=bytes.slice(1);
+    if(bytes.some(isNaN)||!bytes.length)continue;
+    const pci=bytes[0]>>4;
+    if(!per[ecu]){per[ecu]={len:0,data:[]};order.push(ecu)}
+    const e=per[ecu];
+    if(pci===0){e.len=bytes[0]&15;e.data=bytes.slice(1,1+e.len)}
+    else if(pci===1){e.len=((bytes[0]&15)<<8)|bytes[1];e.data=bytes.slice(2)}
+    else if(pci===2){e.data=e.data.concat(bytes.slice(1))}
+  }
+  return order.map(ecu=>({ecu,data:per[ecu].data.slice(0,per[ecu].len||undefined)}))}
+function pick(res,sid){return res.find(r=>r.data[0]===sid)}
+
+/* ---------- PID table (raw metric) ---------- */
+const P={
+ '04':{n:'Engine load',u:'%',f:a=>a[0]*100/255,d:0},
+ '05':{n:'Coolant',u:'T',f:a=>a[0]-40,d:0},
+ '06':{n:'Short trim B1',u:'%',f:a=>(a[0]-128)*100/128,d:1},
+ '07':{n:'Long trim B1',u:'%',f:a=>(a[0]-128)*100/128,d:1},
+ '08':{n:'Short trim B2',u:'%',f:a=>(a[0]-128)*100/128,d:1},
+ '09':{n:'Long trim B2',u:'%',f:a=>(a[0]-128)*100/128,d:1},
+ '0B':{n:'Intake pressure',u:'kPa',f:a=>a[0],d:0},
+ '0C':{n:'RPM',u:'rpm',f:a=>(a[0]*256+a[1])/4,d:0},
+ '0D':{n:'Speed',u:'V',f:a=>a[0],d:0},
+ '0E':{n:'Timing advance',u:'°',f:a=>a[0]/2-64,d:1},
+ '0F':{n:'Intake air',u:'T',f:a=>a[0]-40,d:0},
+ '10':{n:'Mass air flow',u:'g/s',f:a=>(a[0]*256+a[1])/100,d:1},
+ '11':{n:'Throttle',u:'%',f:a=>a[0]*100/255,d:0},
+ '1F':{n:'Run time',u:'s',f:a=>a[0]*256+a[1],d:0},
+ '2F':{n:'Fuel level',u:'%',f:a=>a[0]*100/255,d:0},
+ '33':{n:'Barometric',u:'kPa',f:a=>a[0],d:0},
+ '42':{n:'Battery',u:'V0',f:a=>(a[0]*256+a[1])/1000,d:1},
+ '46':{n:'Outside air',u:'T',f:a=>a[0]-40,d:0},
+ '5C':{n:'Oil temp',u:'T',f:a=>a[0]-40,d:0},
+ '5E':{n:'Fuel rate',u:'L/h',f:a=>(a[0]*256+a[1])/20,d:1},
+ 'A6':{n:'Odometer (ECU)',u:'D',f:a=>((a[0]<<24)+(a[1]<<16)+(a[2]<<8)+a[3])/10,d:0}};
+const FAST=['0C','0D','10','11','04'], SLOW=['05','0F','06','07','08','09','42','2F','46','5C','5E','0B','0E','1F','33','A6'];
+const TILES=['05','TT','42','MPG','04','11','0F','06','07','08','09','10','2F','46','5C','0E','0B','1F'];
+let supported=new Set(), live={}, liveT={};
+
+function disp(code,raw){
+  const p=P[code],us=cfg.units==='us';
+  if(p.u==='T')return us?[C2F(raw),'°F']:[raw,'°C'];
+  if(p.u==='V')return us?[raw*KM2MI,'mph']:[raw,'km/h'];
+  if(p.u==='D')return us?[raw*KM2MI,'mi']:[raw,'km'];
+  if(p.u==='V0')return[raw,'V'];
+  if(p.u==='L/h')return us?[raw/3.78541,'gal/h']:[raw,'L/h'];
+  return[raw,p.u]}
+
+/* ---------- connection ---------- */
+let polling=false, wakeLock=null;
+function setStat(txt,cls){$('stat').textContent=txt;$('dot').className='dot '+(cls||'')}
+async function connect(){
+  const via=$('via').value;
+  const T=via==='ble'?BleT:via==='serial'?SerT:SimT;
+  if(via!=='sim'&&envBlock(via)){setStat('Can\'t connect here: see the message below','');showView('dash');return}
+  const t=new T();setStat('Connecting…','busy');$('btnConn').disabled=true;
+  try{
+    await Promise.race([t.open(onData),new Promise((_,rej)=>setTimeout(()=>rej(new Error('No answer from the adapter after 25 seconds. Is it plugged in with the key on, and not connected to another app (like the OBDLink app)?')),25000))]);elm.t=t;elm.buf='';t.onDrop=()=>{clog('!! adapter disconnected');disconnect(true)};
+    $('simTag').style.display=via==='sim'?'inline-block':'none';
+    setStat('Adapter found, starting…','busy');
+    await send('ATZ',4000);await sleep(300);
+    for(const c of['ATE0','ATL0','ATS1','ATH1','ATAT1','ATST64','ATSP0'])await send(c);
+    let ok=false;
+    for(let i=0;i<3&&!ok;i++){const r=await send('0100',9000);const x=pick(parse(r),0x41);if(x){ok=true}else await sleep(800)}
+    if(!ok)throw new Error('The adapter answered, but the truck did not. Is the ignition ON (engine running or key on)?');
+    const proto=await send('ATDPN');clog('protocol '+proto);
+    await scanSupported();
+    setStat('Connected — '+t.name,'on');$('btnConn').textContent='Disconnect';
+    try{if(cfg.wake==='1'&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+    Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});loadSong();maintOnConnect();
+    polling=true;poll();
+  }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
+  $('btnConn').disabled=false}
+async function disconnect(dropped){
+  polling=false;const t=elm.t;elm.t=null;if(elm.wait){const w=elm.wait;elm.wait=null;w('')}
+  try{t&&await t.close()}catch(e){}
+  try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
+  setStat(dropped?'Connection lost':'Not connected','');if(dropped)speak('lost','O B D connection lost.',0);tripSummary();$('btnConn').textContent='Connect';saveTrip()}
+$('btnConn').onclick=()=>{audioUnlock();elm.t?disconnect():connect()};
+
+async function scanSupported(){
+  supported=new Set();
+  for(const base of['00','20','40','60','80','A0']){
+    const x=pick(parse(await send('01'+base)),0x41);if(!x||x.data.length<6)break;
+    const b=x.data.slice(2,6);const n=parseInt(base,16);
+    for(let i=0;i<32;i++)if(b[i>>3]&(0x80>>(i&7)))supported.add(h2(n+i+1));
+    if(!supported.has(h2(n+32)))break}
+  clog('supported PIDs: '+[...supported].join(' '));renderTiles(true)}
+
+/* ---------- polling loop ---------- */
+let slowI=0, lastTT=0, cycleT=performance.now();
+async function readPid(code){
+  const x=pick(parse(await send('01'+code)),0x41);
+  if(x&&x.data[1]===parseInt(code,16)&&x.data.length>=2){live[code]=P[code].f(x.data.slice(2));liveT[code]=Date.now();if(code==='0D')onSpeed(live[code])}}
+async function poll(){
+  while(polling&&elm.t){
+    for(const c of FAST)if(supported.has(c))await readPid(c);
+    const slow=SLOW.filter(c=>supported.has(c));
+    if(slow.length){await readPid(slow[slowI%slow.length]);slowI++}
+    await pollSlots();
+    await milCheck();
+    const now=performance.now();const dt=(now-cycleT)/1000;cycleT=now;
+    tick(Math.min(dt,5));render();
+    if(!elm.t)break}}
+
+/* ---------- trip / odometer / MPG ---------- */
+const TRIP0=()=>({km:0,fuelL:0,sec:0,idle:0,idleL:0,kmFast:0,hardA:0,hardB:0,start:Date.now()});
+const trip=Object.assign(TRIP0(),store.get('trip',{}));
+let spdPrev=null, hardOn=false, accel=0;
+function onSpeed(kph){const t=performance.now();if(spdPrev){const dt=(t-spdPrev[1])/1000;if(dt>0.2&&dt<3){accel=(kph-spdPrev[0])*KM2MI/dt;
+  if(!hardOn&&accel>=7){trip.hardA++;hardOn=true;hardAlert()}else if(!hardOn&&accel<=-7){trip.hardB++;hardOn=true;speak('brake','Hard stop.',60000)}else if(Math.abs(accel)<3)hardOn=false}}spdPrev=[kph,t]}
+let odo=store.get('odo',null); // {km, at}
+let mpgNow=null, saveT=0, hist={rpmIdle:[],cool:[]};
+function fuelLph(){
+  if(live['5E']!=null&&Date.now()-liveT['5E']<15000)return live['5E'];
+  if(live['10']==null)return null;
+  const gps=live['10']/cfg.afr; // grams fuel/s
+  return gps*3600/745; // gasoline ~745 g/L
+}
+function tick(dt){
+  const kph=live['0D']||0;trip.sec+=dt;if(kph<1&&(live['0C']||0)>300)trip.idle+=dt;
+  const km=kph*dt/3600;trip.km+=km;if(odo)odo.km+=km;if(kph*KM2MI>65)trip.kmFast+=km;
+  const lph=fuelLph();if(lph!=null){const L=lph*dt/3600*(1+cfg.mpgCor/100);trip.fuelL+=L;if(kph<1)trip.idleL+=L}
+  if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);mpgNow=kph>2?(kph*KM2MI)/gph:0}else mpgNow=null;
+  if(kph<1&&live['0C']){hist.rpmIdle.push(live['0C']);if(hist.rpmIdle.length>120)hist.rpmIdle.shift()}
+  if(live['05']!=null)hist.cool.push([trip.sec,live['05']]);if(hist.cool.length>600)hist.cool.shift();
+  alertsTick(dt);
+  if(logging)logRow();
+  if(Date.now()-saveT>10000){saveT=Date.now();saveTrip()}}
+function saveTrip(){store.set('trip',trip);if(odo)store.set('odo',odo)}
+$('btnTripReset').onclick=async()=>{if(await ask('Reset trip?','Clears trip distance, time, fuel and fuel-saver counts.')){Object.assign(trip,TRIP0());saveTrip();render()}};
+$('btnOdo').onclick=()=>{const v=parseFloat($('odoIn').value);if(!(v>=0))return;odo={km:cfg.units==='us'?v/KM2MI:v,at:Date.now()};store.set('odo',odo);$('odoIn').value='';render();renderMaint()};
+
+/* ---------- rendering ---------- */
+function arc(svg,val,max,label,unit,redFrom){
+  const cx=150,cy=160,r=120,a0=Math.PI*1.1,a1=Math.PI*1.9,sw=a1-a0;
+  const pt=(f,rr)=>[cx+rr*Math.cos(a0+sw*f),cy+rr*Math.sin(a0+sw*f)];
+  const path=(f0,f1,rr)=>{const[p,q]=pt(f0,rr),[u,v]=pt(f1,rr);return`M${p.toFixed(1)} ${q.toFixed(1)} A${rr} ${rr} 0 ${(f1-f0)*sw>Math.PI?1:0} 1 ${u.toFixed(1)} ${v.toFixed(1)}`};
+  const f=val==null?0:Math.max(0,Math.min(1,val/max));const red=redFrom/max;
+  let ticks='';for(let i=0;i<=10;i++){const[x1,y1]=pt(i/10,r+10),[x2,y2]=pt(i/10,r+2);ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#4b5563" stroke-width="2"/>`}
+  svg.innerHTML=`<defs><linearGradient id="arcG" x1="0" x2="1"><stop offset="0" stop-color="#39d9c4"/><stop offset="1" stop-color="#2bb3ff"/></linearGradient></defs><path d="${path(0,1,r)}" stroke="rgba(255,255,255,.08)" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <path d="${path(red,1,r)}" stroke="rgba(255,90,95,.25)" stroke-width="16" fill="none"/>
+  ${f>0.002?`<path d="${path(0,f,r)}" stroke="${f>=red?'#ff5a5f':'url(#arcG)'}" stroke-width="16" fill="none" stroke-linecap="round"/>`:''}${ticks}
+  <text x="150" y="128" text-anchor="middle" fill="#e8edf2" font-size="56" font-weight="700">${val==null?'—':Math.round(val)}</text>
+  <text x="150" y="156" text-anchor="middle" fill="#8a95a3" font-size="17">${unit}</text>
+  <text x="150" y="184" text-anchor="middle" fill="#8a95a3" font-size="15">${label}</text>`}
+function tileHTML(code){
+  let k,v=null,u='',d=0,stale=false,na=false;
+  if(code==='TT'){k='Trans temp';if(!slots.TT)na=true;else if(live.TT!=null){[v,u]=cfg.units==='us'?[C2F(live.TT),'°F']:[live.TT,'°C']}else u=cfg.units==='us'?'°F':'°C'}
+  else if(code==='MPG'){k=cfg.units==='us'?'Instant MPG':'Instant L/100km';if(mpgNow!=null){v=cfg.units==='us'?mpgNow:(mpgNow>0?235.215/mpgNow:0);d=1}na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
+  else{const p=P[code];k=p.n;d=p.d;if(!supported.has(code)&&elm.t)na=true;if(live[code]!=null){[v,u]=disp(code,live[code]);stale=Date.now()-liveT[code]>20000}else u=disp(code,0)[1]}
+  let cls='tile';const wF=x=>cfg.units==='us'?x:(x-32)*5/9;
+  if(v!=null){if(code==='05'&&v>=wF(cfg.cool))cls+=' bad';if(code==='TT'&&v>=wF(cfg.trans))cls+=' bad';if(code==='42'&&v<cfg.volt)cls+=' warn';
+    if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn'}
+  if(na)cls+=' na';
+  return`<div class="${cls}"><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
+function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!(elm.t&&c!=='TT'&&c!=='MPG'&&!supported.has(c)&&!['05','42','04','11','0F'].includes(c))).map(tileHTML).join('')}
+function alerts(){
+  const a=[],wF=x=>cfg.units==='us'?x:(x-32)*5/9,U=cfg.units==='us'?'°F':'°C';
+  if(live['05']!=null){const c=disp('05',live['05'])[0];if(c>=wF(cfg.cool))a.push(['','Coolant HOT: '+c.toFixed(0)+U+'. Pull over safely and let it idle or shut off.'])}
+  if(live.TT!=null){const c=cfg.units==='us'?C2F(live.TT):live.TT;if(c>=wF(cfg.trans))a.push(['','Transmission HOT: '+c.toFixed(0)+U+'. Ease off the load or tow less, and let it cool.'])}
+  if(live['42']!=null&&(live['0C']||0)>500&&live['42']<cfg.volt)a.push(['w','Low voltage while running: '+live['42'].toFixed(1)+' V. Check the charging system.'])
+  $('alerts').innerHTML=a.map(x=>`<div class="alert ${x[0]}">${esc(x[1])}</div>`).join('')}
+function render(){
+  const us=cfg.units==='us';
+  arc($('gRpm'),live['0C'],6000,'Engine','rpm',5200);
+  const sp=live['0D']==null?null:(us?live['0D']*KM2MI:live['0D']);arc($('gSpd'),sp,us?120:190,(live['0D']||0)<1&&live['0C']>300?'Idling':(live['0D']>0?'Moving':'Stopped'),us?'mph':'km/h',us?90:145);
+  renderTiles();alerts();renderTruck();
+  const dist=us?trip.km*KM2MI:trip.km, fuel=us?trip.fuelL/3.78541:trip.fuelL;
+  const avg=fuel>0.01?(us?dist/fuel:fuel/dist*100):null;
+  const hh=s=>{s=Math.round(s);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+  let dte=null;if(live['2F']!=null&&avg){const left=cfg.tank*live['2F']/100;dte=us?left*avg:left*3.78541/(avg/100)}
+  const T=(k,v,u)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`;
+  $('tripTiles').innerHTML=T('Distance',dist.toFixed(1),us?'mi':'km')+T('Drive time',hh(trip.sec),'')+T('Idle time',hh(trip.idle),'')+
+    T(us?'Avg MPG':'Avg L/100km',avg==null?'—':avg.toFixed(1),'')+T('Fuel used',fuel.toFixed(2),us?'gal':'L')+T('Range (est.)',dte==null?'—':Math.round(dte),us?'mi':'km');
+  if(live.A6!=null){$('odo').textContent=Math.round(disp('A6',live.A6)[0]).toLocaleString()+(us?' mi':' km');$('odoSrc').textContent='Read directly from the truck.'}
+  else $('odo').textContent=odo?Math.round(us?odo.km*KM2MI:odo.km).toLocaleString()+(us?' mi':' km'):'—';
+  // fuel saver
+  const avgMpg=trip.fuelL>0.01?(trip.km*KM2MI)/(trip.fuelL/3.78541):null;
+  $('ecoBar').style.width=(mpgNow==null?0:Math.min(100,mpgNow/30*100))+'%';$('ecoAvg').style.left=(avgMpg==null?0:Math.min(99.5,avgMpg/30*100))+'%';
+  $('ecoTxt').innerHTML=`<span>${mpgNow==null?'—':mpgNow.toFixed(1)} now</span><span>${avgMpg==null?'—':avgMpg.toFixed(1)} avg</span>`;
+  const idleGal=trip.idleL/3.78541, fastPct=trip.km>0.1?trip.kmFast/trip.km*100:null;
+  const tr=['06','07','08','09'].map(c=>live[c]);const trimTot=tr.every(x=>x!=null)?Math.max(Math.abs(tr[0]+tr[1]),Math.abs(tr[2]+tr[3])):null;
+  $('ecoTiles').innerHTML=T('Idle fuel this trip',us?idleGal.toFixed(2):trip.idleL.toFixed(2),us?'gal':'L')+T('Idle cost',(idleGal*cfg.gas).toFixed(2),'$')+
+    T('Hard accelerations',trip.hardA,'')+T('Hard stops',trip.hardB,'')+T('Miles over 65 mph',fastPct==null?'—':Math.round(fastPct),'%')+
+    `<div class="tile ${trimTot!=null&&trimTot>=10?'warn':''}"><div class="k">Engine fuel trim (worst bank)</div><div class="v">${trimTot==null?'—':trimTot.toFixed(1)}<span class="u">%</span></div></div>`;
+  health()}
+function health(){
+  const h=[];const add=(ok,t)=>h.push(`<tr><td>${ok===null?'<span class="pill na">wait</span>':ok?'<span class="pill ok">OK</span>':'<span class="pill no">Check</span>'}</td><td>${t}</td></tr>`);
+  const warm=live['05']!=null&&live['05']>=75;
+  for(const b of[1,2]){const s=live[b===1?'06':'08'],l=live[b===1?'07':'09'];
+    if(s==null||l==null||!warm){add(null,`Fuel trim bank ${b}: needs a warm engine.`);continue}
+    const tot=s+l;add(Math.abs(tot)<10,`Fuel trim bank ${b}: ${tot>0?'+':''}${tot.toFixed(1)}% total. ${Math.abs(tot)>=10?(tot>0?'Running lean: check for vacuum leaks, a dirty MAF sensor, or weak fuel delivery.':'Running rich: check for a leaking injector, a stuck-open thermostat, or a dirty MAF sensor.'):'Within ±10%.'}`)}
+  if(hist.rpmIdle.length>30){const m=hist.rpmIdle.reduce((a,b)=>a+b)/hist.rpmIdle.length;const sd=Math.sqrt(hist.rpmIdle.reduce((a,b)=>a+(b-m)**2,0)/hist.rpmIdle.length);
+    add(sd<50,`Idle: ${Math.round(m)} rpm, varies ±${Math.round(sd)}. ${sd>=50?'Unsteady idle: check the throttle body, vacuum leaks and the MAF sensor.':''}`)}else add(null,'Idle stability: needs about 30 s stopped with the engine running.');
+  if(hist.cool.length>20){const[t0,c0]=hist.cool[0],[t1,c1]=hist.cool[hist.cool.length-1];if(t1-t0>900&&c0<40)add(c1>=75,`Warm-up: coolant reached ${disp('05',c1)[0].toFixed(0)}${cfg.units==='us'?'°F':'°C'} after ${Math.round((t1-t0)/60)} min. ${c1<75?'Slow warm-up can mean a stuck-open thermostat.':''}`)}
+  if(live['42']!=null&&(live['0C']||0)>500)add(live['42']>=13.2&&live['42']<=15,`Charging: ${live['42'].toFixed(1)} V with the engine running. ${live['42']<13.2?'Low.':live['42']>15?'High.':'Normal range.'}`);
+  $('health').innerHTML=`<table><tbody>${h.join('')}</tbody></table>`}
+
+/* ---------- diagnostics ---------- */
+const DTC={P0010:'Intake camshaft actuator circuit (bank 1)',P0011:'Intake cam timing over-advanced (bank 1)',P0012:'Intake cam timing over-retarded (bank 1)',P0016:'Crank/cam position correlation (bank 1)',P0018:'Crank/cam position correlation (bank 2)',P0020:'Intake camshaft actuator circuit (bank 2)',P0021:'Intake cam timing over-advanced (bank 2)',P0100:'Mass air flow circuit',P0101:'Mass air flow range/performance',P0102:'Mass air flow circuit low',P0103:'Mass air flow circuit high',P0110:'Intake air temp circuit',P0115:'Coolant temp circuit',P0116:'Coolant temp range/performance',P0117:'Coolant temp circuit low',P0118:'Coolant temp circuit high',P0120:'Throttle position sensor circuit',P0125:'Coolant temp too low for closed-loop fuel control',P0128:'Coolant below thermostat regulating temperature',P0130:'O2 sensor circuit (bank 1, sensor 1)',P0136:'O2 sensor circuit (bank 1, sensor 2)',P0141:'O2 sensor heater (bank 1, sensor 2)',P0156:'O2 sensor circuit (bank 2, sensor 2)',P0161:'O2 sensor heater (bank 2, sensor 2)',P0171:'System too lean (bank 1)',P0172:'System too rich (bank 1)',P0174:'System too lean (bank 2)',P0175:'System too rich (bank 2)',P0300:'Random/multiple cylinder misfire',P0301:'Cylinder 1 misfire',P0302:'Cylinder 2 misfire',P0303:'Cylinder 3 misfire',P0304:'Cylinder 4 misfire',P0305:'Cylinder 5 misfire',P0306:'Cylinder 6 misfire',P0307:'Cylinder 7 misfire',P0308:'Cylinder 8 misfire',P0325:'Knock sensor 1 circuit (bank 1)',P0330:'Knock sensor 2 circuit (bank 2)',P0335:'Crankshaft position sensor circuit',P0340:'Camshaft position sensor circuit (bank 1)',P0351:'Ignition coil A circuit',P0352:'Ignition coil B circuit',P0353:'Ignition coil C circuit',P0354:'Ignition coil D circuit',P0355:'Ignition coil E circuit',P0356:'Ignition coil F circuit',P0357:'Ignition coil G circuit',P0358:'Ignition coil H circuit',P0401:'EGR flow insufficient',P0420:'Catalyst efficiency below threshold (bank 1)',P0430:'Catalyst efficiency below threshold (bank 2)',P0440:'Evaporative emission system',P0441:'EVAP incorrect purge flow',P0442:'EVAP small leak detected',P0446:'EVAP vent control circuit',P0455:'EVAP large leak detected',P0456:'EVAP very small leak detected',P0500:'Vehicle speed sensor',P0505:'Idle air control system',P0506:'Idle speed lower than expected',P0507:'Idle speed higher than expected',P0560:'System voltage',P0562:'System voltage low',P0563:'System voltage high',P0700:'Transmission control system (check transmission codes)',P0705:'Transmission range sensor circuit',P0711:'Transmission fluid temp sensor range/performance',P0715:'Input/turbine speed sensor circuit',P0741:'Torque converter clutch stuck off',P0750:'Shift solenoid A',P0755:'Shift solenoid B',P2195:'O2 sensor signal stuck lean (bank 1, sensor 1)',P2196:'O2 sensor signal stuck rich (bank 1, sensor 1)',P2197:'O2 sensor signal stuck lean (bank 2, sensor 1)',P2198:'O2 sensor signal stuck rich (bank 2, sensor 1)',P2237:'O2 sensor positive current control circuit (bank 1, sensor 1)',P2240:'O2 sensor positive current control circuit (bank 2, sensor 1)',P2440:'Secondary air injection switching valve stuck open (bank 1)',P2441:'Secondary air injection switching valve stuck closed (bank 1)',P2442:'Secondary air injection switching valve stuck open (bank 2)',P2443:'Secondary air injection switching valve stuck closed (bank 2)',P2445:'Secondary air injection pump stuck off (bank 1)',P2447:'Secondary air injection pump stuck on (bank 1)'};
+function dtcStr(b1,b2){return'PCBU'[b1>>6]+((b1>>4)&3)+(b1&15).toString(16).toUpperCase()+h2(b2)}
+function dtcDesc(c){if(DTC[c])return DTC[c];const sys={P:'Powertrain',C:'Chassis',B:'Body',U:'Network'}[c[0]];return sys+(c[1]==='0'?' (generic SAE code)':' (manufacturer-specific, look it up in the Toyota manual)')}
+async function readMode(m){const res=parse(await send(m,5000));const sid=parseInt(m,16)+0x40;const out=[];
+  for(const r of res){if(r.data[0]!==sid)continue;const d=r.data.slice(2);for(let i=0;i+1<d.length;i+=2){if(d[i]===0&&d[i+1]===0)continue;out.push({code:dtcStr(d[i],d[i+1]),ecu:r.ecu})}}return out}
+$('btnCodes').onclick=async()=>{if(!elm.t)return setStat('Connect first','');$('codes').innerHTML='<p class="muted">Reading…</p>';
+  const groups=[['03','Stored (turns on the check-engine light)'],['07','Pending (seen once, not yet confirmed)'],['0A','Permanent (clear only after the truck re-tests)']];let html='',n=0;
+  for(const[m,lab]of groups){const list=await readMode(m);n+=list.length;html+=`<h3 style="margin-top:12px">${lab}</h3>`+(list.length?`<table><tbody>${list.map(x=>`<tr><td class="code">${x.code}</td><td>${esc(dtcDesc(x.code))}<div class="muted small">From ECU ${esc(x.ecu)}${x.ecu==='7E9'?' (transmission)':x.ecu==='7E8'?' (engine)':''}</div></td><td style="text-align:right"><button data-man="${x.code}">Manual</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">None.</p>')}
+  $('codes').innerHTML=html;const st=pick(parse(await send('0101')),0x41);if(st)$('milLine').textContent='Check-engine light: '+(st.data[2]&0x80?'ON':'off')+'. Confirmed code count: '+(st.data[2]&0x7f)+'.'};
+$('btnClear').onclick=async()=>{if(!elm.t)return setStat('Connect first','');
+  if(!await ask('Clear trouble codes?','Turn the key ON with the engine OFF first. Clearing also resets all emissions readiness monitors, so the truck will not be ready for an inspection until it is driven through its self-tests again. Write the codes down before clearing.'))return;
+  const r=await send('04',6000);$('codes').innerHTML=pick(parse(r),0x44)?'<p>Codes cleared. Readiness monitors are reset.</p>':'<p>The truck did not confirm. Make sure the engine is off and the key is on.</p>'};
+const MON=[['Catalyst',0],['Heated catalyst',1],['EVAP system',2],['Secondary air',3],['A/C refrigerant',4],['O2 sensors',5],['O2 sensor heaters',6],['EGR / VVT',7]];
+$('btnReady').onclick=async()=>{if(!elm.t)return setStat('Connect first','');const x=pick(parse(await send('0101')),0x41);if(!x||x.data.length<6){$('ready').innerHTML='<p>No answer.</p>';return}
+  const[A,B,Cc,D]=x.data.slice(2,6);const rows=[];const row=(n,sup,inc)=>rows.push(`<tr><td>${n}</td><td>${!sup?'<span class="pill na">not used</span>':inc?'<span class="pill no">Incomplete</span>':'<span class="pill ok">Complete</span>'}</td></tr>`);
+  row('Misfire',B&1,B&16);row('Fuel system',B&2,B&32);row('Components',B&4,B&64);
+  if(!(B&8))for(const[n,i]of MON)row(n,Cc&(1<<i),D&(1<<i));
+  const inc=rows.filter(r=>r.includes('Incomplete')).length;
+  $('ready').innerHTML=`<p><b>${A&0x80?'Check-engine light is ON. ':''}${inc?inc+' monitor(s) incomplete.':'All supported monitors complete.'}</b> <span class="muted small">Inspection rules for incomplete monitors vary by state.</span></p><table><tbody>${rows.join('')}</tbody></table>`};
+$('btnVin').onclick=async()=>{if(!elm.t)return setStat('Connect first','');const x=pick(parse(await send('0902',5000)),0x49);
+  const vin=x?String.fromCharCode(...x.data.slice(3).filter(b=>b>=48&&b<=90)):'';const rv=await send('ATRV');
+  const rows=[['VIN',vin||'Not reported'],['Adapter voltage',rv],['Supported PIDs',[...supported].length]];if(odo)rows.push(['Odometer synced',new Date(odo.at).toLocaleDateString()]);
+  $('vinfo').tBodies[0].innerHTML=rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')};
+
+/* ---------- Toyota PID lab + pinned slots ---------- */
+const TP='21 30 @750 with extended addressing (Prius, unverified on Tundra)';
+const PRESETS=[
+ {name:'Trans pan temp — 22 1627 @7E1 (Tacoma 3rd gen)',hdr:'7E1',cmd:'221627',fx:'(A*459/255)+(B*1.6/255)-40',unit:'F',slot:'TT'},
+ {name:'Trans post-converter temp — 22 1628 @7E1',hdr:'7E1',cmd:'221628',fx:'(A*459/255)+(B*1.6/255)-40',unit:'F',slot:'TT'},
+ {name:'Trans temp 1 — 21 82 @7E1 (GX/older)',hdr:'7E1',cmd:'2182',fx:'(((A*256)+B)*(7/100)-400)/10',unit:'F',slot:'TT'},
+ {name:'Trans temp 1 — 21 82 @7E0',hdr:'7E0',cmd:'2182',fx:'(((A*256)+B)*(7/100)-400)/10',unit:'F',slot:'TT'},
+ {name:'Steering wheel angle — 21 06 @7B0 VSC (Tacoma 2nd gen)',hdr:'7B0',cmd:'2106',fx:'((C+(B*256))-32768)*0.1',unit:'deg',slot:'STEER'},
+ {name:'Tire pressure, tire 1 (byte A) — '+TP,hdr:'750',cmd:'2130',fx:'A*0.0172-0.4829',unit:'bar',init:'ATCEA2A;ATTA2A',done:'ATCEA',slot:'FL'},
+ {name:'Tire pressure, tire 2 (byte B) — '+TP,hdr:'750',cmd:'2130',fx:'B*0.0172-0.4829',unit:'bar',init:'ATCEA2A;ATTA2A',done:'ATCEA',slot:'FR'},
+ {name:'Tire pressure, tire 3 (byte C) — '+TP,hdr:'750',cmd:'2130',fx:'C*0.0172-0.4829',unit:'bar',init:'ATCEA2A;ATTA2A',done:'ATCEA',slot:'RL'},
+ {name:'Tire pressure, tire 4 (byte D) — '+TP,hdr:'750',cmd:'2130',fx:'D*0.0172-0.4829',unit:'bar',init:'ATCEA2A;ATTA2A',done:'ATCEA',slot:'RR'},
+ {name:'Custom',hdr:'',cmd:'',fx:'',unit:'F'}];
+const SLOTS={TT:{n:'Transmission temp',every:3000},STEER:{n:'Steering angle',every:0},DRV:{n:'4WD position',every:2000},TILT:{n:'Truck tilt sensor (pitch)',every:0},TROLL:{n:'Truck tilt sensor (side)',every:0},FL:{n:'Tire front left',every:20000},FR:{n:'Tire front right',every:20000},RL:{n:'Tire rear left',every:20000},RR:{n:'Tire rear right',every:20000}};
+let slots=store.get('slots',null);if(!slots){slots={};const old=store.get('pin',null);if(old)slots.TT=old;store.set('slots',slots)}
+$('lPre').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
+function loadPre(i){const p=PRESETS[i];$('lHdr').value=p.hdr;$('lCmd').value=p.cmd;$('lFx').value=p.fx;$('lUnit').value=p.unit;$('lInit').value=p.init||'';$('lDone').value=p.done||'';if(p.slot)$('lSlot').value=p.slot}
+$('lPre').onchange=e=>loadPre(+e.target.value);loadPre(0);
+/* small arithmetic parser (no eval) for formulas like (A*256+B)/4-40 */
+function evalFx(fx,d){
+  if(!/^[A-H0-9+\-*/(). ]+$/.test(fx))throw new Error('Formula may only use A–H, numbers and + - * / ( )');
+  const toks=fx.replace(/\s+/g,'').match(/\d+\.?\d*|\.\d+|[A-H]|[-+*/()]/g)||[];let i=0;
+  const peek=()=>toks[i],next=()=>toks[i++];
+  const prim=()=>{const t=next();if(t==='('){const v=expr();if(next()!==')')throw new Error('Missing )');return v}
+    if(t==='-')return -prim();if(t==='+')return prim();if(/^[A-H]$/.test(t))return d['ABCDEFGH'.indexOf(t)]??0;
+    const n=parseFloat(t);if(isNaN(n))throw new Error('Unexpected '+(t??'end'));return n};
+  const term=()=>{let v=prim();while(peek()==='*'||peek()==='/'){const o=next(),r=prim();v=o==='*'?v*r:v/r}return v};
+  const expr=()=>{let v=term();while(peek()==='+'||peek()==='-'){const o=next(),r=term();v=o==='+'?v+r:v-r}return v};
+  const v=expr();if(i<toks.length)throw new Error('Unexpected '+toks[i]);return v}
+const cmdList=t=>(t||'').toUpperCase().split(/[;,\s]+/).map(x=>x.trim()).filter(x=>/^AT[0-9A-Z ]+$/.test(x));
+/* one request to a Toyota module; returns {ecu,d,raw} or {err,raw} */
+async function runReq(p){
+  const hdr=(p.hdr||'').trim().toUpperCase(),cmd=(p.cmd||'').trim().toUpperCase().replace(/\s/g,'');
+  if(!/^[0-9A-F]{3}$/.test(hdr)||!/^[0-9A-F]{4,6}$/.test(cmd))return{err:'Header must be 3 hex digits (e.g. 7E1); request 4–6 hex digits.',raw:''};
+  const init=cmdList(p.init),done=cmdList(p.done),ext=init.some(c=>/^ATCEA[0-9A-F]{2}$/.test(c));
+  const raw=await exclusive(async()=>{for(const c of init)await rawSend(c);await rawSend('ATSH'+hdr);const r=await rawSend(cmd,3000);await rawSend('ATSH7DF');for(const c of done)await rawSend(c);return r});
+  const sid=parseInt(cmd.slice(0,2),16)+0x40;const x=pick(parse(raw,ext),sid);
+  if(!x)return{err:'No usable answer.'+(/7F/.test(raw)?' 7F means the module rejected the request (not supported).':''),raw};
+  return{ecu:x.ecu,d:x.data.slice(cmd.length/2),raw}}
+function toInternal(slot,v,unit){if(slot==='TT')return unit==='F'?(v-32)*5/9:v;if(slot==='STEER')return v;return unit==='bar'?v*14.5038:unit==='kPa'?v*0.145038:v}
+async function runCustom(p,quiet){const r=await runReq(p);if(r.err){if(!quiet)$('labOut').textContent=r.err+(r.raw?'\n\nRaw:\n'+r.raw:'');return null}
+  let v;try{v=evalFx(p.fx,r.d)}catch(e){if(!quiet)$('labOut').textContent='Formula error: '+e.message;return null}
+  if(!quiet)$('labOut').textContent=`ECU ${r.ecu} answered.\nData bytes: ${r.d.map(h2).join(' ')}  (A=${r.d[0]??'-'} B=${r.d[1]??'-'} C=${r.d[2]??'-'} D=${r.d[3]??'-'})\nResult: ${v.toFixed(2)} ${p.unit==='F'||p.unit==='C'?'°'+p.unit:p.unit}${p.unit==='bar'?` (${(v*14.5038).toFixed(1)} psi)`:''}\n\nRaw:\n${r.raw}`;
+  return v}
+const slotLast={};
+async function pollSlots(){const groups={};for(const[k,p]of Object.entries(slots)){if(!p)continue;const key=[p.hdr,p.cmd,p.init||'',p.done||''].join('|').toUpperCase();(groups[key]=groups[key]||[]).push([k,p])}
+  for(const[key,list]of Object.entries(groups)){const every=Math.min(...list.map(([k])=>SLOTS[k].every));if(slotLast[key]&&Date.now()-slotLast[key]<every)continue;slotLast[key]=Date.now();
+    const r=await runReq(list[0][1]);if(r.err)continue;for(const[k,p]of list){if(k==='DRV'){const m=p.map&&p.map[r.d[p.idx]];if(m)setDrive(m,true);continue}if(p.kind){const raw=decodeRaw(r.d,p.idx,p.kind);if(raw!=null){live[k]=Math.max(-1,Math.min(1,p.m*raw+p.c));liveT[k]=Date.now()}continue}try{const v=evalFx(p.fx,r.d);if(isFinite(v)){live[k]=toInternal(k,v,p.unit);liveT[k]=Date.now()}}catch(e){}}}}
+const labP=()=>({hdr:$('lHdr').value,cmd:$('lCmd').value,fx:$('lFx').value,unit:$('lUnit').value,init:$('lInit').value,done:$('lDone').value});
+$('btnLab').onclick=async()=>{if(!elm.t)return($('labOut').textContent='Connect first (Simulator works for trying it out).');$('labOut').textContent='Asking…';await runCustom(labP(),false)};
+function pinNote(){const e=Object.entries(slots).filter(([,p])=>p);$('pinList').innerHTML=e.length?`<table><tbody>${e.map(([k,p])=>`<tr><td><b>${SLOTS[k].n}</b><div class="muted small">${esc(p.cmd)} @${esc(p.hdr)}${p.init?' · '+esc(p.init):''} · ${k==='DRV'?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' '+esc(Object.entries(p.map).map(([v,l])=>h2(+v)+'='+l).join(', ')):p.kind?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' ('+p.kind+'), auto-calibrated, match '+(p.r*100).toFixed(0)+'%':esc(p.fx)}</div></td><td style="text-align:right"><button data-unpin="${k}">Unpin</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">Nothing pinned yet.</p>'}
+$('btnPin').onclick=()=>{const k=$('lSlot').value;slots[k]=labP();store.set('slots',slots);pinNote();render()};
+$('pinList').onclick=e=>{const k=e.target.dataset.unpin;if(!k)return;delete slots[k];delete live[k];store.set('slots',slots);pinNote();render()};pinNote();
+
+/* ---------- log & console ---------- */
+let logging=false, rows=[];const LCOLS=['0C','0D','05','TT','10','11','04','06','07','08','09','0F','42','2F'];
+function logRow(){if(rows.length>=50000)return;rows.push([new Date().toLocaleTimeString(),...LCOLS.map(c=>live[c]==null?'':(+live[c]).toFixed(2)),mpgNow==null?'':mpgNow.toFixed(1)]);$('logN').textContent=rows.length+' rows'}
+function csv(){return['time,'+LCOLS.map(c=>c==='TT'?'trans_C':P[c].n.replace(/,/g,'')+(P[c].u==='T'?' C':P[c].u==='V'?' kmh':'')).join(',')+',inst_mpg',...rows.map(r=>r.join(','))].join('\n')}
+$('btnLog').onclick=()=>{logging=!logging;$('btnLog').textContent=logging?'Stop logging':'Start logging'};
+$('btnCsv').onclick=async()=>{try{await saveFile('tundra-log-'+new Date().toLocaleDateString().replace(/\//g,'-')+'.csv',new Blob([csv()],{type:'text/csv'}))}catch(e){$('logN').textContent=e&&e.code==='declined'?'Save cancelled':'Save failed; use Copy CSV'}};
+$('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('logN').textContent='Copied '+rows.length+' rows'}catch(e){$('logN').textContent='Copy blocked by browser; use Save CSV'}};
+$('btnRaw').onclick=async()=>{const c=$('rawIn').value.trim().toUpperCase();if(!c||!elm.t)return;if(/^(04|14|2E|31|3B|10|11|27)/.test(c.replace(/\s/g,''))&&!await ask('Send '+c+'?','This is not a read-only request. It can clear data or change module state.'))return;await send(c.replace(/\s/g,''),5000)};
+
+/* ---------- maintenance ---------- */
+let maint=store.get('maint',[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]);
+function odoMi(){return odo?(odo.km*KM2MI):null}
+function renderMaint(){const o=odoMi();
+  $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{let st='<span class="pill na">set interval</span>';
+    if((m.mi||m.mo)&&(m.lastMi!=null||m.lastD)){let due=[];if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);due.push(left<=0?`<span class="pill no">Due ${Math.round(-left)} mi ago</span>`:`${Math.round(left).toLocaleString()} mi left`)}
+      if(m.mo&&m.lastD){const left=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);due.push(left<=0?`<span class="pill no">Due ${-left} days ago</span>`:`${left} days left`)}st=due.join('<br>')||st}
+    return`<tr><td>${esc(m.n)}${m.note?`<div class="muted small">${esc(m.note)}</div>`:''}</td><td class="num"><input data-i="${i}" data-k="mi" type="number" value="${m.mi??''}" style="width:100px"></td><td class="num"><input data-i="${i}" data-k="mo" type="number" value="${m.mo??''}" style="width:80px"></td>
+    <td><input data-i="${i}" data-k="lastMi" type="number" placeholder="mi" value="${m.lastMi!=null?Math.round(m.lastMi):''}" style="width:110px"> <input data-i="${i}" data-k="lastD" type="date" value="${esc(m.lastD||'')}" style="width:150px"></td><td>${st}</td><td style="white-space:nowrap"><button data-done="${i}">Done today</button> <button data-del="${i}" aria-label="Remove">✕</button></td></tr>`}).join('')}
+$('mtab').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const m=maint[+t.dataset.i];
+  if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:(k==='lastMi'&&v===0?0:null)}store.set('maint',maint);renderMaint()});
+$('mtab').addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.done){const m=maint[+t.dataset.done];if(odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
+    m.lastMi=odoMi();const d=new Date();m.lastD=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');store.set('maint',maint);renderMaint()}
+  if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint()}}});
+/* Intervals from Toyota's 2018 Tundra FFV Warranty & Maintenance Guide */
+const TOY={
+ normal:[{n:'Engine oil & filter',mi:5000,mo:6,note:'If you burn E85 more than half the time: every 2,500 mi / 3 months.'},
+  {n:'Tire rotation',mi:5000,mo:6},{n:'Inspect brake pads/discs & linings',mi:5000,mo:6},
+  {n:'Re-torque propeller shaft bolt',mi:15000,mo:18},
+  {n:'Inspection: ball joints, brake lines, diff oil levels, coolant, exhaust, steering',mi:15000,mo:18},
+  {n:'Cabin air filter',mi:30000,mo:36,note:'Sooner if A/C airflow drops or windows fog easily.'},
+  {n:'Engine air filter',mi:30000,mo:36},
+  {n:'Engine coolant',mi:100000,mo:120,note:'First change at 100,000 mi / 120 months, then every 50,000 mi / 60 months. Toyota Super Long-Life Coolant.'},
+  {n:'Spark plugs',mi:120000,mo:144,note:'Same type as originally equipped. Required for the emissions warranty.'}],
+ tow:[{n:'Front differential oil (4WD) — towing',mi:15000,mo:18},{n:'Rear differential oil — towing',mi:30000,mo:36},
+  {n:'Transfer case oil (4WD) — towing',mi:30000,mo:36},{n:'Automatic transmission fluid — towing',mi:60000,mo:72}],
+ dust:[{n:'Transfer case oil (4WD) — dirt roads',mi:30000,mo:36},{n:'Inspect engine air filter — dirt roads',mi:5000,mo:6}]};
+function addToy(list){let added=0;for(const it of list){const ex=maint.find(m=>m.n===it.n);if(ex){Object.assign(ex,{mi:it.mi,mo:it.mo,note:it.note})}else{maint.push({...it});added++}}store.set('maint',maint);renderMaint();return added}
+$('btnToy').onclick=async()=>{if(!await ask('Load Toyota schedule?','Replaces the starter list with the intervals from Toyota\'s guide for normal driving. Items you added yourself are kept. Then tap "Done today" or set the last-done mileage for each.'))return;
+  const keep=maint.filter(m=>!['Engine oil & filter','Tire rotation','Engine air filter','Cabin air filter','Brake fluid','Coolant','Transmission fluid','Front & rear differential oil','Transfer case oil','Spark plugs'].includes(m.n));maint=keep;addToy(TOY.normal)};
+$('btnToyTow').onclick=()=>addToy(TOY.tow);$('btnToyDust').onclick=()=>addToy(TOY.dust);
+$('btnMAdd').onclick=()=>{const n=$('mNew').value.trim();if(!n)return;maint.push({n});$('mNew').value='';store.set('maint',maint);renderMaint()};
+
+/* ---------- service manual (user's own PDFs, stored on this device) ---------- */
+/* legacy build: works on older Safari (iPadOS 15) as well as current browsers */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';let pdfjs=null;
+async function getPdfjs(){if(!pdfjs){pdfjs=await import(PDFJS+'pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs'}return pdfjs}
+const idb={db:null,open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{let r;try{r=indexedDB.open('tundra-obd',1)}catch(e){return rej(e)}
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('files',{keyPath:'id'});d.createObjectStore('texts',{keyPath:'id'})};r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  async op(store,mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(store,mode);const s=t.objectStore(store);const q=fn(s);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}};
+let manTexts=[], manDocs={}, view={id:null,p:1,z:1};
+/* ask the browser not to clear saved manuals when space runs low, and report what's saved */
+async function manStoreStatus(){
+  let persisted=null,used=null;
+  try{if(navigator.storage&&navigator.storage.persisted){persisted=await navigator.storage.persisted();if(!persisted&&manTexts.length&&navigator.storage.persist)persisted=await navigator.storage.persist()}}catch(e){}
+  try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();used=e.usage}}catch(e){}
+  const mb=used!=null?` · ${(used/1048576).toFixed(1)} MB used`:'';
+  $('manStore').innerHTML=!manTexts.length?'':
+    `<span class="pill ok">Saved on this device</span> ${manTexts.length} manual${manTexts.length>1?'s':''}${mb}. `+
+    (persisted?'Protected: the browser won\'t clear them to free space.':'The browser may clear them if the device runs very low on space, or if you clear browsing data for this page. Keep your original PDFs as a backup.')+
+    ' Each browser and device keeps its own copy. To copy them to another device, use Settings → Move to another device.'}
+async function manLoad(){try{manTexts=await idb.op('texts','readonly',s=>s.getAll())||[]}catch(e){manTexts=[];$('manProg').textContent='This browser blocks on-device storage, so manuals can\'t be saved here.'}manRenderList()}
+function manRenderList(){
+  $('manList').innerHTML=manTexts.length?`<table><tbody>${manTexts.map(m=>`<tr><td>${esc(m.name)}<div class="muted small">${m.pages.length} pages${m.empty?' · no searchable text (scanned?)':''}</div></td><td style="text-align:right"><button data-mdel="${esc(m.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">No manuals loaded.</p>';
+  if(!manTexts.length)$('manRes').innerHTML='<p class="muted">No manual loaded yet.</p>';manStoreStatus()}
+$('manFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';
+  for(const f of files){
+    try{$('manProg').textContent='Loading reader…';const lib=await getPdfjs();
+      const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const pages=[];let chars=0;
+      for(let i=1;i<=doc.numPages;i++){const tc=await(await doc.getPage(i)).getTextContent();const t=tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ');pages.push(t);chars+=t.length;
+        if(i%10===0||i===doc.numPages)$('manProg').textContent=`${f.name}: reading page ${i} of ${doc.numPages}`}
+      const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      await idb.op('files','readwrite',s=>s.put({id,name:f.name,blob:f}));
+      const rec={id,name:f.name,pages,empty:chars<doc.numPages*20};await idb.op('texts','readwrite',s=>s.put(rec));manTexts.push(rec);
+      $('manProg').textContent=`Saved ${f.name} (${doc.numPages} pages) on this device.`+(rec.empty?' Little or no text found: it may be a scanned image, so search won\'t find much.':'')}
+    catch(err){$('manProg').textContent=`Couldn't load ${f.name}: ${err.message}${/import|fetch|module/i.test(err.message)?' (the PDF reader loads from the internet the first time; check the connection)':''}`}}
+  manRenderList()};
+$('manList').onclick=async e=>{const id=e.target.dataset.mdel;if(!id)return;const m=manTexts.find(x=>x.id===id);if(!await ask('Remove manual?',m.name))return;
+  await idb.op('files','readwrite',s=>s.delete(id));await idb.op('texts','readwrite',s=>s.delete(id));manTexts=manTexts.filter(x=>x.id!==id);delete manDocs[id];manRenderList()};
+function manSearch(q){
+  q=q.trim();$('manQ').value=q;if(!q)return;if(!manTexts.length){$('manRes').innerHTML='<p class="muted">Load a manual PDF first.</p>';return}
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean),phrase=q.toLowerCase();const hits=[];
+  for(const m of manTexts)m.pages.forEach((t,i)=>{const lt=t.toLowerCase();if(!terms.every(w=>lt.includes(w)))return;
+    let sc=terms.reduce((a,w)=>a+lt.split(w).length-1,0);if(terms.length>1&&lt.includes(phrase))sc+=20;if(/^[pcbu]\d{4}$/.test(phrase)&&lt.includes('dtc '+phrase))sc+=30;hits.push({m,i,sc,lt,t})});
+  hits.sort((a,b)=>b.sc-a.sc);
+  const re=new RegExp('('+terms.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+  $('manRes').innerHTML=hits.length?`<p class="muted">${hits.length} page${hits.length>1?'s':''} found${hits.length>40?' (top 40 shown)':''}.</p>`+hits.slice(0,40).map(h=>{const at=Math.max(0,h.lt.indexOf(terms[0])-70);
+    const snip=esc((at?'…':'')+h.t.slice(at,at+220)+'…').replace(re,'<mark>$1</mark>');
+    return`<div class="tile" style="margin:6px 0;cursor:pointer" data-mf="${esc(h.m.id)}" data-mp="${h.i+1}"><div class="k">${esc(h.m.name)} · page ${h.i+1}</div><div>${snip}</div></div>`}).join(''):`<p>No pages contain all of: ${esc(q)}. Try fewer words.</p>`}
+$('manGo').onclick=()=>manSearch($('manQ').value);$('manQ').onkeydown=e=>{if(e.key==='Enter')manSearch($('manQ').value)};
+const CHIPS=['fuel trim','torque','oil capacity','spark plug','transmission fluid','thermostat','mass air flow','coolant'];
+$('manChips').innerHTML=CHIPS.map(c=>`<button data-chip="${c}" style="min-height:36px;padding:6px 10px;font-size:14px">${c}</button>`).join('');
+$('manChips').onclick=e=>{if(e.target.dataset.chip)manSearch(e.target.dataset.chip)};
+$('manRes').onclick=e=>{const t=e.target.closest('[data-mf]');if(t)manShow(t.dataset.mf,+t.dataset.mp)};
+async function manShow(id,p){
+  try{const lib=await getPdfjs();if(!manDocs[id]){const f=await idb.op('files','readonly',s=>s.get(id));manDocs[id]=await lib.getDocument({data:new Uint8Array(await f.blob.arrayBuffer())}).promise}
+    const doc=manDocs[id];p=Math.max(1,Math.min(doc.numPages,p));view.id=id;view.p=p;
+    const page=await doc.getPage(p);const card=$('manViewCard');card.hidden=false;
+    const base=page.getViewport({scale:1});const w=Math.min(card.clientWidth-40,1100);const vp=page.getViewport({scale:w/base.width*view.z*(devicePixelRatio||1)});
+    const cv=$('manCanvas');cv.width=vp.width;cv.height=vp.height;cv.style.width=(vp.width/(devicePixelRatio||1))+'px';
+    await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    $('manTitle').textContent=(manTexts.find(m=>m.id===id)||{}).name||'';$('manPg').textContent=`${p} / ${doc.numPages}`;card.scrollIntoView({behavior:'smooth',block:'start'})}
+  catch(e){$('manRes').insertAdjacentHTML('afterbegin',`<p class="muted">Couldn't show the page: ${esc(e.message)}</p>`)}}
+$('manPrev').onclick=()=>view.id&&manShow(view.id,view.p-1);$('manNext').onclick=()=>view.id&&manShow(view.id,view.p+1);
+$('manZi').onclick=()=>{view.z=Math.min(3,view.z*1.25);view.id&&manShow(view.id,view.p)};$('manZo').onclick=()=>{view.z=Math.max(.5,view.z/1.25);view.id&&manShow(view.id,view.p)};
+$('codes').addEventListener('click',e=>{const c=e.target.dataset.man;if(!c)return;showView('man');manSearch(c)});
+$('btnRecall').onclick=async()=>{const y=$('rcYear').value.trim(),m=$('rcModel').value.trim();$('recalls').innerHTML='<p class="muted">Asking NHTSA…</p>';
+  try{const r=await fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=toyota&model=${encodeURIComponent(m)}&modelYear=${encodeURIComponent(y)}`);const j=await r.json();const list=j.results||j.Results||[];
+    $('recalls').innerHTML=`<p><b>${list.length} recall${list.length===1?'':'s'}</b> on file for ${esc(y)} Toyota ${esc(m)}. Not every one applies to every truck; check your VIN at nhtsa.gov/recalls.</p>`+list.map(x=>`<div class="tile" style="margin:6px 0"><div class="k">${esc(x.NHTSACampaignNumber||'')} · ${esc(x.ReportReceivedDate||'')} · ${esc(x.Component||'')}</div><div>${esc(x.Summary||'')}</div>${x.Remedy?`<div class="muted small" style="margin-top:4px">Remedy: ${esc(x.Remedy)}</div>`:''}</div>`).join('')}
+  catch(e){$('recalls').innerHTML='<p>Couldn\'t reach NHTSA from here. This lookup works when the app runs as a saved file in Chrome or Edge with internet. You can also check at nhtsa.gov/recalls.</p>'}};
+manLoad();
+
+/* ---------- truck view: drive mode, rolling wheels, steering, tire pressures ---------- */
+let drive=store.get('drive','2WD');
+let drvAuto=false;
+function setDrive(d,auto){if(auto&&d===drive&&drvAuto)return;drvAuto=!!auto;drive=d;store.set('drive',d);const ds=$('drvSrc');if(ds)ds.textContent=auto?d+' · read from truck':d+' · set by tap';document.querySelectorAll('#drvSeg button').forEach(b=>b.classList.toggle('act',b.dataset.d===d));
+  ['wFL','wFR'].forEach(id=>$(id).classList.toggle('drv',d!=='2WD'));['wRL','wRR'].forEach(id=>$(id).classList.add('drv'));$('lowTag').setAttribute('opacity',d==='4L'?1:0)}
+$('drvSeg').onclick=e=>{const d=e.target.dataset.d;if(d)setDrive(d)};setDrive(drive);
+function roadAngle(){const sw=live.STEER;if(sw==null||Date.now()-liveT.STEER>5000)return null;return(cfg.steerFlip==='1'?-1:1)*sw/(cfg.ratio||18.1)}
+function renderTruck(){
+  const us=cfg.units==='us';
+  for(const[k,id]of[['FL','tpFL'],['FR','tpFR'],['RL','tpRL'],['RR','tpRR']]){const g=$(id),t=g.querySelector('.tv'),box=g.querySelector('rect'),v=live[k];
+    t.textContent=v==null?(slots[k]?'…':'—'):(us?Math.round(v)+' psi':Math.round(v/0.145038)+' kPa');
+    const low=v!=null&&cfg.tireLow>0&&v<cfg.tireLow;t.setAttribute('fill',low?'#ff5a5f':'#eef2f6');box.setAttribute('stroke',low?'#ff5a5f':'rgba(255,255,255,.12)')}
+  const ra=roadAngle();$('steerTxt').textContent=ra==null?'—':`${Math.abs(ra).toFixed(1)}° ${ra>0.3?'right':ra<-0.3?'left':'straight'}`;
+  $('steerWTxt').textContent=ra==null?'—':`${Math.round(Math.abs(live.STEER))}° ${live.STEER*(cfg.steerFlip==='1'?-1:1)>2?'right':live.STEER*(cfg.steerFlip==='1'?-1:1)<-2?'left':''}`;
+  $('truckNote').style.display=Object.keys(slots).some(k=>['FL','FR','RL','RR','STEER'].includes(k))?'none':''}
+/* ---------- incline meter: device motion sensor + OBD acceleration compensation ---------- */
+const MOUNT={up:[0,0,-1],flat:[0,1,0]};const K=isIOSdev()?-1:1;
+function isIOSdev(){return/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+const V={dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len:a=>Math.hypot(a[0],a[1],a[2]),sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
+const inc={on:false,have:false,s:null,t:0,aL:0,lev:store.get('incLevel',null),pitch:null,roll:null};
+$('incMount').value=store.get('incMount','up');$('incMount').onchange=e=>{store.set('incMount',e.target.value);inc.lev=null;store.set('incLevel',null);$('incNote').textContent='Mount changed. Park on level ground and tap Set level again.'};
+function onMotion(e){const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const v=[g.x*K,g.y*K,g.z*K];const now=performance.now();
+  const dt=inc.t?Math.min(.5,(now-inc.t)/1000):.05;inc.t=now;const a=dt/(0.45+dt);inc.s=inc.s?inc.s.map((x,i)=>x+(v[i]-x)*a):v;inc.have=true}
+function incRaw(){if(!inc.s)return null;const f=MOUNT[$('incMount').value]||MOUNT.up;
+  const sc=V.sub(inc.s,V.mul(f,inc.aL));const n=V.len(sc)||1;const up0=inc.lev?inc.lev.u:V.norm(inc.s);const right=V.norm(V.cross(f,up0));
+  const cl=x=>Math.max(-1,Math.min(1,x));return{p:Math.asin(cl(V.dot(sc,f)/n)),r:Math.asin(cl(V.dot(sc,right)/n))}}
+function incUpdate(){
+  let p=null,r=null,src='off';
+  const fresh=live['0D']!=null&&Date.now()-liveT['0D']<3000;inc.aL+=((fresh?accel*0.44704:0)-inc.aL)*0.1;
+  const tOK=slots.TILT&&live.TILT!=null&&Date.now()-liveT.TILT<3000;
+  if(tOK){p=Math.asin(Math.max(-1,Math.min(1,live.TILT-inc.aL/9.80665)));r=slots.TROLL&&live.TROLL!=null&&Date.now()-liveT.TROLL<3000?Math.asin(live.TROLL):(inc.have&&incRaw()?incRaw().r-(inc.lev?inc.lev.r:0):0);src='truck sensor'}
+  else if(inc.have){const raw=incRaw();if(raw){p=raw.p-(inc.lev?inc.lev.p:0);r=raw.r-(inc.lev?inc.lev.r:0);src=inc.lev?'sensor':'not levelled'}}
+  else if(elm.t instanceof SimT){const t=performance.now()/1000;p=9*Math.sin(t/8)*Math.PI/180;r=3*Math.sin(t/5)*Math.PI/180;src='simulated'}
+  const pill=$('incSrc');pill.textContent=src;pill.className='pill '+(src==='sensor'||src==='truck sensor'?'ok':src==='off'?'na':'no');
+  if(p==null){$('gradeTxt').textContent='—';$('pitchTxt').textContent='—';$('rollTxt').textContent='—';$('incG').setAttribute('transform','');return}
+  if(cfg.rollFlip==='1')r=-r;const pd=p*180/Math.PI,rd=r*180/Math.PI;
+  $('gradeTxt').textContent=(Math.tan(p)*100>=0?'+':'')+Math.round(Math.tan(p)*100)+'%';$('pitchTxt').textContent=(pd>=0?'+':'')+pd.toFixed(1)+'°';
+  $('rollTxt').textContent=Math.abs(rd).toFixed(1)+'°';$('rollLbl').textContent=Math.abs(rd)<0.5?'side tilt':rd>0?'left side down':'right side down';
+  $('incG').setAttribute('transform',`rotate(${(-Math.max(-35,Math.min(35,pd))).toFixed(2)} 180 150)`)}
+$('incOn').onclick=async()=>{
+  if(typeof DeviceMotionEvent==='undefined'){$('incNote').textContent='This browser has no motion sensor access. Use a phone or tablet.';return}
+  if(typeof DeviceMotionEvent.requestPermission==='function'){try{const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error(r)}
+    catch(e){$('incNote').textContent='Motion access wasn\'t allowed. On iPad this only works when the app is opened directly in Safari or Bluefy from its own web address, not inside the Claude viewer.';return}}
+  if(!inc.on){window.addEventListener('devicemotion',onMotion);inc.on=true}
+  $('incOn').textContent='Incline on';setTimeout(()=>{if(!inc.have)$('incNote').textContent='No motion sensor readings arrived. Most laptops don\'t have one, and some browsers block it inside embedded viewers. Use a phone or tablet with the app opened directly.'},3000)};
+$('incLevel').onclick=()=>{if(!inc.have){$('incNote').textContent='Turn on incline first.';return}if((live['0D']||0)>1){$('incNote').textContent='Stop the truck on level ground first.';return}
+  inc.aL=0;const f=MOUNT[$('incMount').value];const u=V.norm(inc.s);const right=V.norm(V.cross(f,u));const n=V.len(inc.s);
+  inc.lev={u,p:Math.asin(Math.max(-1,Math.min(1,V.dot(inc.s,f)/n))),r:Math.asin(Math.max(-1,Math.min(1,V.dot(inc.s,right)/n)))};store.set('incLevel',inc.lev);
+  $('incNote').textContent='Level set. Readings are now relative to this parking spot.'};
+/* animation loop */
+let trOff=0,lastF=0;
+function frame(t){const dt=lastF?Math.min(.1,(t-lastF)/1000):0;lastF=t;
+  const v=elm.t&&live['0D']!=null?live['0D']/3.6:0;trOff=(trOff+Math.min(v,9)*dt*28)%10;
+  $('trR').setAttribute('patternTransform',`translate(0 ${trOff.toFixed(2)})`);if(drive!=='2WD')$('trF').setAttribute('patternTransform',`translate(0 ${trOff.toFixed(2)})`);
+  const ra=roadAngle();const a=ra==null?0:Math.max(-40,Math.min(40,ra));$('wFL').setAttribute('transform',`rotate(${a.toFixed(2)} 133 121)`);$('wFR').setAttribute('transform',`rotate(${a.toFixed(2)} 287 121)`);
+  incUpdate();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+/* ---------- discovery: find values on this truck by comparing snapshots ---------- */
+/* block keys are "HDR:CMD", e.g. "7B0:2109"; all requests here are read-only (mode 21 data reads, 3E tester-present) */
+const MODS=['7B0','7E0','7E1','7C0','7E2','7D0','7C4','7A1','7A2','7B1','781','791','7C8'];
+const disc=Object.assign({blocks:[],snaps:[],mods:[]},store.get('disc',{}));const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const saveDisc=()=>store.set('disc',disc);
+const kH=k=>k.split(':')[0],kC=k=>k.split(':')[1];
+async function readBlock(hdr,cmd){const r=await runReq({hdr,cmd});return r.err?null:r.d}
+async function modPresent(hdr){const r=await runReq({hdr,cmd:'3E00'});if(!r.err)return true;if(/7F/.test(r.raw||''))return true;const d=await readBlock(hdr,'2101');return!!d}
+$('dMod').onchange=e=>{$('dHdr').style.display=e.target.value==='CUSTOM'?'':'none'};
+$('dScan').onclick=async()=>{if(!elm.t){$('dProg').textContent='Connect first.';return}
+  let mods=$('dMod').value==='ALL'?MODS:$('dMod').value==='CUSTOM'?[$('dHdr').value.trim().toUpperCase()]:[$('dMod').value];
+  if(mods.some(m=>!/^[0-9A-F]{3}$/.test(m))){$('dProg').textContent='Header must be 3 hex digits, like 7A1.';return}
+  disc.blocks=[];disc.snaps=[];disc.mods=[];renderDisc();$('dScan').disabled=true;
+  for(const hdr of mods){$('dProg').textContent=`Checking whether module ${hdr} is there…`;if(mods.length>1&&!await modPresent(hdr))continue;disc.mods.push(hdr);
+    for(let i=1;i<=0x3F;i++){const cmd='21'+h2(i);$('dProg').textContent=`Module ${hdr}: block ${cmd} (${i}/63)…`;const d=await readBlock(hdr,cmd);if(d&&d.length)disc.blocks.push(hdr+':'+cmd)}}
+  $('dScan').disabled=false;saveDisc();
+  $('dProg').textContent=disc.blocks.length?`Found ${disc.blocks.length} data block(s) in ${disc.mods.length} module(s): ${disc.mods.join(', ')}.`:`No module answered mode 21 data requests (modules present: ${disc.mods.join(', ')||'none found'}). Tap Copy report for Claude.`;
+  fillWatch();renderDisc()};
+function fillWatch(){$('dWatch').innerHTML='<option value="">Watch a block live…</option>'+disc.blocks.map(b=>`<option value="${b}">${kH(b)} · ${kC(b)}</option>`).join('')}
+$('dSnap').onclick=async()=>{if(!disc.blocks.length){$('dProg').textContent='Scan first.';return}
+  const label=$('dLabel').value.trim()||('Snapshot '+(disc.snaps.length+1));$('dSnap').disabled=true;const data={};
+  for(let rep=0;rep<3;rep++)for(const b of disc.blocks){$('dProg').textContent=`Reading ${kH(b)} ${kC(b)} (pass ${rep+1}/3)…`;const d=await readBlock(kH(b),kC(b));if(!d)continue;(data[b]=data[b]||[]).push(d)}
+  disc.snaps.push({label,data,at:new Date().toLocaleTimeString()});saveDisc();$('dSnap').disabled=false;$('dProg').textContent=`Saved snapshot "${label}".`;$('dLabel').value='';renderDisc()};
+$('dClear').onclick=()=>{disc.snaps=[];saveDisc();renderDisc()};
+function diffRows(){const rows=[];
+  for(const b of disc.blocks){const n=Math.max(0,...disc.snaps.map(sn=>(sn.data[b]||[]).reduce((m,d)=>Math.max(m,d.length),0)));
+    for(let i=0;i<n;i++){const per=disc.snaps.map(sn=>{const reads=(sn.data[b]||[]).map(d=>d[i]);const steady=reads.length&&reads.every(v=>v===reads[0]);return{v:reads[0],steady}});
+      if(per.some(x=>x.v===undefined))continue;const vals=per.map(x=>x.v);if(vals.every(v=>v===vals[0]))continue;
+      const allSteady=per.every(x=>x.steady);const distinct=new Set(vals).size===vals.length;rows.push({b,i,per,score:(allSteady?2:0)+(distinct?1:0)})}}
+  return rows.sort((a,b)=>b.score-a.score)}
+function renderDisc(){
+  $('dSnaps').textContent=disc.snaps.length?'Snapshots: '+disc.snaps.map(x=>x.label).join(' → '):'';
+  if(disc.snaps.length<2){$('dDiff').innerHTML='';return}
+  const rows=diffRows();
+  if(!rows.length){$('dDiff').innerHTML='<p class="muted">No values changed between snapshots. The 4WD position may not be shared in these data blocks. Tap <b>Copy report for Claude</b> and paste it in the chat.</p>';return}
+  const drvLabels=disc.snaps.every(sn=>['2WD','4H','4L'].includes(sn.label.toUpperCase()));
+  $('dDiff').innerHTML=`<table><thead><tr><th>Module · block · byte</th>${disc.snaps.map(sn=>`<th class="num">${esc(sn.label)}</th>`).join('')}<th>Match</th><th></th></tr></thead><tbody>${rows.slice(0,40).map((r,j)=>`<tr><td class="code">${kH(r.b)} · ${kC(r.b)} · ${LET[r.i]}</td>${r.per.map(x=>`<td class="num">${h2(x.v)}${x.steady?'':' <span class="muted">~</span>'}</td>`).join('')}<td>${r.score===3?'<span class="pill ok">strong</span>':r.score===2?'<span class="pill no">possible</span>':'<span class="pill na">noisy</span>'}</td><td>${drvLabels?`<button data-drv="${j}">Use as 4WD status</button>`:''}</td></tr>`).join('')}</tbody></table>
+  <p class="muted small">"~" means the value moved even while you weren't changing anything, so it's probably speed, RPM or a sensor, not a switch.${drvLabels?'':' Label snapshots exactly 2WD, 4H and 4L to enable "Use as 4WD status".'}</p>`;
+  $('dDiff').onclick=e=>{const j=e.target.dataset.drv;if(j==null)return;const r=rows[+j];const map={};r.per.forEach((x,k)=>map[x.v]=disc.snaps[k].label.toUpperCase());
+    slots.DRV={hdr:kH(r.b),cmd:kC(r.b),idx:r.i,map};store.set('slots',slots);pinNote();$('dProg').textContent=`4WD position will now be read from module ${kH(r.b)} block ${kC(r.b)} byte ${LET[r.i]}. The Drive mode buttons follow the truck.`}}
+function report(){const lines=['TUNDRA OBD SCAN REPORT',`time: ${new Date().toString()}`,`browser: ${navigator.userAgent}`,`adapter: ${elm.t?elm.t.name:'not connected'}`,`modules present: ${disc.mods.join(', ')||'none'}`,`blocks: ${disc.blocks.map(b=>kH(b)+' '+kC(b)).join(', ')||'none'}`];
+  for(const sn of disc.snaps){lines.push(`\n[snapshot "${sn.label}" ${sn.at||''}]`);for(const b of disc.blocks){const reads=sn.data[b]||[];lines.push(`${kH(b)} ${kC(b)}: `+(reads.length?reads.map(d=>d.map(h2).join(' ')).join(' | '):'no answer'))}}
+  const rows=disc.snaps.length>1?diffRows():[];lines.push(`\nchanged values: ${rows.length?rows.slice(0,30).map(r=>`${kH(r.b)} ${kC(r.b)} ${LET[r.i]}=${r.per.map(x=>h2(x.v)+(x.steady?'':'~')).join('/')}`).join('; '):'none'}`);
+  lines.push('\npinned: '+(Object.entries(slots).map(([k,v])=>k+'='+(v.cmd||'')+'@'+(v.hdr||'')).join(', ')||'none'));
+  lines.push('\nadapter console (last 60 lines):',...conLines.slice(-60));return lines.join('\n')}
+$('dCopy').onclick=async()=>{const t=report();try{await navigator.clipboard.writeText(t);$('dRepNote').textContent='Copied. Paste it in the chat with Claude.'}catch(e){$('dRepNote').textContent='Copy was blocked; use Save report instead.'}};
+$('dSave').onclick=async()=>{try{await saveFile('tundra-scan-report.txt',new Blob([report()],{type:'text/plain'}));$('dRepNote').textContent='Saved. Attach the file in the chat with Claude.'}catch(e){$('dRepNote').textContent=e&&e.code==='declined'?'Save cancelled.':'Save failed; try Copy.'}};
+let watchT=null;$('dWatch').onchange=e=>{clearInterval(watchT);const b=e.target.value;const out=$('dLive');if(!b){out.style.display='none';return}out.style.display='';let prev=null;
+  watchT=setInterval(async()=>{if(!elm.t||!$('v-lab').classList.contains('act'))return;const d=await readBlock(kH(b),kC(b));if(!d)return;
+    out.textContent=`${kH(b)} ${kC(b)} (updates every second; tilt, shift or steer and watch what changes)\n`+d.map((v,i)=>`${LET[i]}=${String(v).padStart(3)} ${h2(v)}${prev&&prev[i]!==v?'  ← changed':''}`).join('\n');prev=d},1000)};
+fillWatch();renderDisc();
+/* ---------- your own truck photo for the incline view ---------- */
+let phURL=null;
+async function loadPhoto(){try{const f=await idb.op('files','readonly',s=>s.get('__truck_photo'));const img=$('incImg');
+  if(f){if(phURL)URL.revokeObjectURL(phURL);phURL=URL.createObjectURL(f.blob);img.setAttribute('href',phURL);img.style.display='';$('incDraw').style.display='none'}
+  else{img.style.display='none';$('incDraw').style.display=''}applyPhDir()}catch(e){}}
+function applyPhDir(){const left=store.get('phDir','r')==='l';$('phDir').value=left?'l':'r';$('incImg').setAttribute('transform',left?'translate(360 0) scale(-1 1)':'')}
+$('phIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:'__truck_photo',name:f.name,blob:f}));loadPhoto()}catch(err){$('incNote').textContent='Couldn\'t save the photo: '+err.message}};
+$('phDir').onchange=e=>{store.set('phDir',e.target.value);applyPhDir()};
+$('phDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('__truck_photo'))}catch(e){}loadPhoto()};
+loadPhoto();
+
+/* ---------- your own top-view photo ---------- */
+let tvURL=null,tvNat=null;const tvCfg=Object.assign({rot:0,s:100,x:0,y:0,wheels:true},store.get('tvCfg',{}));
+$('tvRot').value=tvCfg.rot;$('tvS').value=tvCfg.s;$('tvX').value=tvCfg.x;$('tvY').value=tvCfg.y;$('tvW').checked=tvCfg.wheels;
+function tvApply(){const img=$('tvImg'),g=$('tvPhotoG'),svg=$('truck');const has=!!tvNat;g.style.display=has?'':'none';$('tvDraw').style.display=has?'none':'';
+  if(has){const rot=+tvCfg.rot,side=rot%180!==0;const w=side?tvNat.h:tvNat.w,h=side?tvNat.w:tvNat.h;const k=Math.min(170/w,470/h);
+    const W=tvNat.w*k,H=tvNat.h*k;img.setAttribute('x',-W/2);img.setAttribute('y',-H/2);img.setAttribute('width',W);img.setAttribute('height',H);
+    g.setAttribute('transform',`translate(${210+ +tvCfg.x} ${253+ +tvCfg.y}) rotate(${rot}) scale(${tvCfg.s/100})`)}
+  const wheels=['wFL','wFR','wRL','wRR'].map($);const anchor=(has&&tvCfg.wheels)?g.nextSibling:$('tvDraw');for(const w of wheels)svg.insertBefore(w,anchor)}
+async function tvLoad(){try{const f=await idb.op('files','readonly',s=>s.get('__truck_top'));if(!f){tvNat=null;tvApply();return}
+  if(tvURL)URL.revokeObjectURL(tvURL);tvURL=URL.createObjectURL(f.blob);const im=new Image();im.onload=()=>{tvNat={w:im.naturalWidth,h:im.naturalHeight};$('tvImg').setAttribute('href',tvURL);tvApply()};im.src=tvURL}catch(e){}}
+const tvSave=()=>{store.set('tvCfg',tvCfg);tvApply()};
+$('tvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:'__truck_top',name:f.name,blob:f}));Object.assign(tvCfg,{s:100,x:0,y:0});$('tvS').value=100;$('tvX').value=0;$('tvY').value=0;store.set('tvCfg',tvCfg);tvLoad()}catch(err){}};
+$('tvRot').onchange=e=>{tvCfg.rot=+e.target.value;tvSave()};
+for(const[id,k]of[['tvS','s'],['tvX','x'],['tvY','y']])$(id).oninput=e=>{tvCfg[k]=+e.target.value;tvSave()};
+$('tvW').onchange=e=>{tvCfg.wheels=e.target.checked;tvSave()};
+$('tvDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('__truck_top'))}catch(e){}tvNat=null;tvApply()};
+tvLoad();
+
+/* ---------- automatic calibration of the truck's tilt sensor against this phone ---------- */
+function decodeRaw(d,i,kind){if(kind==='u8')return d[i];if(kind==='s8')return d[i]==null?null:(d[i]>127?d[i]-256:d[i]);
+  if(d[i]==null||d[i+1]==null)return null;const u=d[i]*256+d[i+1];return kind==='u16'?u:(u>32767?u-65536:u)}
+function bestFit(samples,key){let best=null;const ys=samples.map(x=>x[key]);const my=ys.reduce((a,b)=>a+b,0)/ys.length;const vy=ys.reduce((a,b)=>a+(b-my)**2,0);if(vy<1e-6)return null;
+  const cmds=Object.keys(samples[0].data);
+  for(const cmd of cmds){const n=Math.max(...samples.map(x=>(x.data[cmd]||[]).length));
+    for(let i=0;i<n;i++)for(const kind of['u8','s8','u16','s16']){const xs=samples.map(x=>x.data[cmd]?decodeRaw(x.data[cmd],i,kind):null);if(xs.some(v=>v==null))continue;
+      const mx=xs.reduce((a,b)=>a+b,0)/xs.length;let sxy=0,sxx=0;for(let j=0;j<xs.length;j++){sxy+=(xs[j]-mx)*(ys[j]-my);sxx+=(xs[j]-mx)**2}if(sxx<1e-9)continue;
+      const r=sxy/Math.sqrt(sxx*vy);const pen=kind.endsWith('16')?0.01:0;if(!best||Math.abs(r)-pen>Math.abs(best.r)-best.pen){const m=sxy/sxx;best={cmd,idx:i,kind,r,m,c:my-m*mx,pen}}}}
+  return best}
+const tc={run:false,samples:[],blocks:[]};
+function phoneAngles(){if(!inc.have||!inc.lev)return null;const raw=incRaw();if(!raw)return null;return{p:raw.p-inc.lev.p,r:raw.r-inc.lev.r}}
+function tcRange(key){const v=tc.samples.map(x=>Math.asin(x[key])*180/Math.PI);return v.length?[Math.min(...v),Math.max(...v)]:[0,0]}
+async function tcLoop(){
+  while(tc.run&&elm.t){
+    const ang=phoneAngles();const moving=(live['0D']||0)>1;
+    if(!ang){$('tcStat').textContent='Waiting for the phone sensor and a level reference. Turn on incline and tap Set level on flat ground.';await sleep(1000);continue}
+    if(moving){$('tcStat').textContent='Recording pauses while moving. Stop on the slope.';await sleep(700);continue}
+    const data={};for(const b of tc.blocks){const d=await readBlock('7B0',b);if(d)data[b]=d}
+    const a2=phoneAngles();if(!a2)continue;tc.samples.push({sp:Math.sin((ang.p+a2.p)/2),sr:Math.sin((ang.r+a2.r)/2),data});
+    const pr=tcRange('sp'),rr=tcRange('sr');let msg=`${tc.samples.length} readings · pitch seen ${pr[0].toFixed(1)}° to ${pr[1].toFixed(1)}° · side tilt ${rr[0].toFixed(1)}° to ${rr[1].toFixed(1)}°`;
+    if(tc.samples.length>=20&&tc.samples.length%5===0){const f=bestFit(tc.samples,'sp');if(f)msg+=` · best match so far ${tc.blocks.length?f.cmd+' '+'ABCDEFGHIJKLMNOP'[f.idx]:''} (${Math.round(Math.abs(f.r)*100)}%)`;
+      if(f&&Math.abs(f.r)>=0.95&&pr[1]-pr[0]>=5&&tc.samples.length>=40){$('tcStat').textContent=msg;tcFinish();return}}
+    $('tcStat').textContent=msg;await sleep(250)}
+}
+function tcFinish(){tc.run=false;$('tcGo').disabled=false;
+  if(tc.samples.length<15){$('tcStat').textContent='Not enough readings yet. Start again and stop on a slope for longer.';return}
+  const pr=tcRange('sp'),rr=tcRange('sr');const out=[];
+  const fp=bestFit(tc.samples,'sp');
+  if(fp&&Math.abs(fp.r)>=0.9&&pr[1]-pr[0]>=3){slots.TILT={hdr:'7B0',cmd:fp.cmd,idx:fp.idx,kind:fp.kind,m:fp.m,c:fp.c,r:Math.abs(fp.r)};out.push(`Pitch found: ${fp.cmd} byte ${'ABCDEFGHIJKLMNOP'[fp.idx]}, ${Math.round(Math.abs(fp.r)*100)}% match.`)}
+  else out.push(pr[1]-pr[0]<3?`Pitch: only ${(pr[1]-pr[0]).toFixed(1)}° of slope seen; need at least 3°. Find a steeper spot and try again.`:'Pitch: no value in 7B0 followed the tilt closely enough. Try another session, or the sensor may sit in another module.');
+  const fr=rr[1]-rr[0]>=3?bestFit(tc.samples,'sr'):null;
+  if(fr&&Math.abs(fr.r)>=0.9&&!(slots.TILT&&fr.cmd===slots.TILT.cmd&&fr.idx===slots.TILT.idx)){slots.TROLL={hdr:'7B0',cmd:fr.cmd,idx:fr.idx,kind:fr.kind,m:fr.m,c:fr.c,r:Math.abs(fr.r)};out.push(`Side tilt found: ${fr.cmd} byte ${'ABCDEFGHIJKLMNOP'[fr.idx]}, ${Math.round(Math.abs(fr.r)*100)}% match.`)}
+  else if(rr[1]-rr[0]<3)out.push('Side tilt: not enough side angle seen (two wheels on a curb gives enough). The phone keeps measuring side tilt meanwhile.');
+  store.set('slots',slots);pinNote();$('tcStat').textContent=out.join(' ')+(slots.TILT?' The incline meter now uses the truck sensor.':'')}
+$('tcGo').onclick=async()=>{if(!elm.t){$('tcStat').textContent='Connect to the truck first (key on is enough).';return}
+  if(!inc.have||!inc.lev){$('tcStat').textContent='First tap Turn on incline, park on level ground and tap Set level.';return}
+  $('tcGo').disabled=true;tc.samples=[];$('tcStat').textContent='Finding the stability-control data blocks…';
+  if(disc.blocks.some(b=>kH(b)==='7B0'))tc.blocks=disc.blocks.filter(b=>kH(b)==='7B0').map(kC);else{tc.blocks=[];for(let i=1;i<=0x3F;i++){const cmd='21'+h2(i);$('tcStat').textContent=`Finding data blocks… ${cmd}`;const d=await readBlock('7B0',cmd);if(d&&d.length)tc.blocks.push(cmd)}}
+  if(!tc.blocks.length){$('tcGo').disabled=false;$('tcStat').textContent='The stability-control module (7B0) didn\'t answer. The truck sensor can\'t be read this way; the phone sensor stays in use.';return}
+  tc.run=true;tcLoop()};
+$('tcStop').onclick=()=>{if(tc.run)tcFinish()};
+$('tcForget').onclick=()=>{delete slots.TILT;delete slots.TROLL;delete live.TILT;delete live.TROLL;store.set('slots',slots);pinNote();$('tcStat').textContent='Truck tilt sensor setup cleared.'};
+
+/* ---------- environment check: Bluetooth/USB need the app opened directly, not inside an embedded viewer ---------- */
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+function envMsg(via){
+  if(via==='ble'){if(inFrame)return 'Bluetooth can\'t work inside the Claude viewer: browsers block it in embedded pages. Open the app from its own web address: Chrome on Android or Windows, Bluefy on iPad. The Simulator works here.';
+    if(!navigator.bluetooth)return isIOSdev()?'Safari can\'t use Bluetooth adapters. Open this page in the Bluefy browser.':'This browser has no Bluetooth support for web pages. Use Chrome or Edge (Android, Windows), not an in-app browser.'}
+  if(via==='serial'){if(inFrame)return 'USB adapters can\'t be used inside the Claude viewer. Open the saved file in Chrome or Edge on Windows.';if(!navigator.serial)return 'USB/COM adapters need Chrome or Edge on Windows.'}
+  return ''}
+function envBlock(via){const m=envMsg(via);const w=$('envWarn');w.textContent=m;w.style.display=m?'':'none';return!!m}
+$('via').addEventListener('change',e=>envBlock(e.target.value));envBlock($('via').value);
+
+/* ---------- spoken alerts ---------- */
+const AL_DEFS=[
+ ['cool','Coolant hot','safety',1],['trans','Transmission hot','safety',1],['mil','Check-engine light came on','safety',1],
+ ['volt','Low voltage while running','safety',1],['tire','Low tire pressure','safety',1],['lost','Adapter disconnected','safety',1],
+ ['maint','Maintenance due (on connect)','heads',1],['fuel','Low fuel range','heads',1],['trim','Fuel trim out of range','heads',1],
+ ['hard','Hard acceleration','coach',0],['brake','Hard stop','coach',0],['idle','Long idle (3 min)','coach',0],['sum','Trip summary when you disconnect','coach',0]];
+const al=Object.assign({on:true,quiet:false,hardMode:'voice',clip:8,en:Object.fromEntries(AL_DEFS.map(d=>[d[0],!!d[3]]))},store.get('alerts',{}));
+al.en=Object.assign(Object.fromEntries(AL_DEFS.map(d=>[d[0],!!d[3]])),al.en||{});
+const saveAl=()=>store.set('alerts',al);
+$('alOn').checked=al.on;$('alQuiet').checked=al.quiet;$('alHardMode').value=al.hardMode;$('alClip').value=al.clip;
+$('alList').innerHTML=AL_DEFS.map(([k,n,g])=>`<label class="row" style="margin:0;gap:8px"><input type="checkbox" data-al="${k}" ${al.en[k]?'checked':''} style="width:22px;min-height:22px"> ${n}<span class="pill ${g==='safety'?'ok':g==='heads'?'na':'no'}">${g==='safety'?'safety':g==='heads'?'heads-up':'coaching'}</span></label>`).join('');
+$('alList').onchange=e=>{const k=e.target.dataset.al;if(k){al.en[k]=e.target.checked;saveAl()}};
+$('alOn').onchange=e=>{al.on=e.target.checked;saveAl()};$('alQuiet').onchange=e=>{al.quiet=e.target.checked;saveAl()};
+$('alHardMode').onchange=e=>{al.hardMode=e.target.value;saveAl()};$('alClip').onchange=e=>{al.clip=Math.max(2,Math.min(30,+e.target.value||8));e.target.value=al.clip;saveAl()};
+let actx=null,songBuf=null;
+function audioUnlock(){try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}
+  try{if(window.speechSynthesis&&!audioUnlock.done){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);audioUnlock.done=1}}catch(e){}}
+const lastSaid={};
+function speak(key,text,cooldown=120000){
+  const def=AL_DEFS.find(d=>d[0]===key);if(!al.on||!al.en[key])return false;if(def&&def[2]==='coach'&&al.quiet)return false;
+  const now=Date.now();if(lastSaid[key]&&now-lastSaid[key]<cooldown)return false;lastSaid[key]=now;clog('🔊 '+text);
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.rate=1;u.volume=1;speechSynthesis.speak(u)}}catch(e){}return true}
+function tone(){audioUnlock();if(!actx)return;const t=actx.currentTime;[0,0.22,0.44].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=i===2?1175:880;
+  g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.25,t+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.18);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+0.2)})}
+async function loadSong(){try{const f=await idb.op('files','readonly',s=>s.get('__alert_song'));if(f){$('alSongNote').textContent='Song: '+f.name;if(actx)songBuf=await actx.decodeAudioData(await f.blob.arrayBuffer())}else $('alSongNote').textContent='No song chosen yet. Pick an audio file you own (MP3, M4A, WAV).'}catch(e){$('alSongNote').textContent='Couldn\'t load the song: '+e.message}}
+async function playSong(){audioUnlock();if(!actx)return false;if(!songBuf)await loadSong();if(!songBuf)return false;
+  const src=actx.createBufferSource(),g=actx.createGain(),t=actx.currentTime,len=Math.min(al.clip,songBuf.duration);src.buffer=songBuf;
+  g.gain.setValueAtTime(0.9,t);g.gain.setValueAtTime(0.9,t+Math.max(0,len-1));g.gain.linearRampToValueAtTime(0.0001,t+len);src.connect(g).connect(actx.destination);src.start(t,0,len);return true}
+$('alSong').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:'__alert_song',name:f.name,blob:f}));songBuf=null;audioUnlock();await loadSong();al.hardMode='song';$('alHardMode').value='song';saveAl()}catch(err){$('alSongNote').textContent='Couldn\'t save the song: '+err.message}};
+function hardAlert(){if(!al.on||!al.en.hard||al.quiet)return;const now=Date.now();if(lastSaid.hard&&now-lastSaid.hard<60000)return;
+  if(al.hardMode==='voice')return speak('hard','Easy on the throttle.',60000);lastSaid.hard=now;clog('🔊 hard acceleration ('+al.hardMode+')');
+  if(al.hardMode==='tone')tone();else playSong().then(ok=>{if(!ok)tone()})}
+$('alTest').onclick=()=>{audioUnlock();const was=lastSaid.cool;delete lastSaid.cool;const on=al.on,en=al.en.cool;al.on=true;al.en.cool=true;speak('cool','Alert test. This is how warnings will sound.');al.on=on;al.en.cool=en;lastSaid.cool=was};
+$('alHardTest').onclick=async()=>{audioUnlock();if(al.hardMode==='voice'){try{speechSynthesis.speak(new SpeechSynthesisUtterance('Easy on the throttle.'))}catch(e){}}else if(al.hardMode==='tone')tone();else if(!await playSong()){$('alSongNote').textContent='Choose a song first.';tone()}};
+/* state for alert checks */
+const ast={voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0};
+function us(){return cfg.units==='us'}
+function tempTxt(c){return Math.round(us()?C2F(c):c)+(us()?' degrees':' degrees C')}
+function alertsTick(dt){
+  if(live['05']!=null&&C2F(live['05'])>=cfg.cool)speak('cool',`Coolant ${tempTxt(live['05'])}. Pull over safely and let it cool.`);
+  if(live.TT!=null&&C2F(live.TT)>=cfg.trans)speak('trans',`Transmission ${tempTxt(live.TT)}. Ease off the load.`);
+  if(cfg.tireLow>0)for(const[k,n]of[['FL','Front left'],['FR','Front right'],['RL','Rear left'],['RR','Rear right']])if(live[k]!=null&&live[k]<cfg.tireLow){speak('tire',`${n} tire ${Math.round(live[k])} p s i.`);break}
+  const running=(live['0C']||0)>500;
+  if(running&&live['42']!=null&&live['42']<cfg.volt){ast.voltBad+=dt;if(ast.voltBad>=10)speak('volt',`Battery ${live['42'].toFixed(1)} volts. Check the charging system.`)}else ast.voltBad=0;
+  if(live['05']!=null&&live['05']>=75)['06','08'].forEach((s,b)=>{const st=live[s],lt=live[b?'09':'07'];if(st==null||lt==null)return;
+    if(Math.abs(st+lt)>=10){ast.trimBad[b]+=dt;if(ast.trimBad[b]>=180&&!ast.trimSaid[b]&&speak('trim',`Bank ${b+1} running ${st+lt>0?'lean':'rich'}. Check the diagnostics tab.`,0))ast.trimSaid[b]=true}else ast.trimBad[b]=0});
+  if(running&&(live['0D']||0)<1){ast.idleT+=dt;if(ast.idleT>=180&&!ast.idleSaid){const lph=fuelLph();const cpm=lph!=null?lph/3.78541*cfg.gas/60*100:null;
+    if(speak('idle',`Idling ${Math.round(ast.idleT/60)} minutes${cpm!=null?`, about ${Math.max(1,Math.round(cpm))} cents a minute`:''}.`,0))ast.idleSaid=true}}else{ast.idleT=0;ast.idleSaid=false}
+  if(!ast.fuelSaid&&live['2F']!=null&&trip.fuelL>0.75){const mpg=(trip.km*KM2MI)/(trip.fuelL/3.78541);const mi=cfg.tank*live['2F']/100*mpg;
+    if(mi<40&&speak('fuel',`About ${Math.round(mi)} miles of range left.`,0))ast.fuelSaid=true}}
+async function milCheck(){ // every 30 s from the poll loop
+  if(Date.now()-ast.milT<30000)return;ast.milT=Date.now();const x=pick(parse(await send('0101')),0x41);if(!x)return;const on=!!(x.data[2]&0x80);
+  if(on&&ast.mil===false){const list=await readMode('03');const c=list[0];speak('mil',c?`Check engine light on. ${c.code.split('').join(' ')}, ${dtcDesc(c.code)}.`:'Check engine light on.',0)}ast.mil=on}
+function maintOnConnect(){const o=odoMi();const due=[];for(const m of maint){let soon=false;if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);if(left<=300)soon=left<=0?`${m.n} is overdue`:`${m.n} due in ${Math.round(left/50)*50||50} miles`}
+  if(!soon&&m.mo&&m.lastD){const d=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);if(d<=14)soon=d<=0?`${m.n} is overdue`:`${m.n} due in ${d} days`}if(soon)due.push(soon)}
+  if(due.length)setTimeout(()=>speak('maint',due.slice(0,2).join('. ')+(due.length>2?`, and ${due.length-2} more`:'')+'.',0),4000)}
+function tripSummary(){if(trip.km*KM2MI<0.5)return;const mi=trip.km*KM2MI,mpg=trip.fuelL>0.05?mi/(trip.fuelL/3.78541):null;
+  speak('sum',`Trip ${mi.toFixed(1)} miles${mpg?`, ${mpg.toFixed(1)} M P G`:''}${trip.hardA+trip.hardB?`, ${trip.hardA} hard accelerations and ${trip.hardB} hard stops`:''}.`,0)}
+
+/* ---------- saving files (works as a saved file and inside the Claude viewer) ---------- */
+let dlCap;async function saveFile(name,blob){
+  if(window.claude&&window.claude.use){if(dlCap===undefined){try{dlCap=await window.claude.use('downloads')}catch(e){dlCap=null}}
+    if(dlCap){await dlCap.save({filename:name,data:blob});return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+
+/* ---------- backup / restore as a plain (stored, uncompressed) zip ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u8,c=0xFFFFFFFF){for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return c}
+async function crcBlob(b){let c=0xFFFFFFFF;const step=8<<20;for(let o=0;o<b.size;o+=step)c=crc32(new Uint8Array(await b.slice(o,o+step).arrayBuffer()),c);return(c^0xFFFFFFFF)>>>0}
+async function makeZip(entries){ // entries: [{name, blob}]
+  const parts=[],central=[];let off=0;const enc=new TextEncoder();
+  for(const e of entries){const nm=enc.encode(e.name),crc=await crcBlob(e.blob),sz=e.blob.size;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,e.blob);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,nm);off+=30+nm.length+sz}
+  const cdSize=central.reduce((a,b)=>a+(b.byteLength??b.length),0);
+  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...central,end.buffer],{type:'application/zip'})}
+async function readZip(file){
+  const tailLen=Math.min(file.size,65557);const tail=new DataView(await file.slice(file.size-tailLen).arrayBuffer());let p=-1;
+  for(let i=tailLen-22;i>=0;i--)if(tail.getUint32(i,true)===0x06054b50){p=i;break}if(p<0)throw new Error('Not a zip file');
+  const n=tail.getUint16(p+10,true),cdSize=tail.getUint32(p+12,true),cdOff=tail.getUint32(p+16,true);
+  const cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer());const dec=new TextDecoder();const out={};let q=0;
+  for(let k=0;k<n;k++){const method=cd.getUint16(q+10,true),sz=cd.getUint32(q+20,true),nl=cd.getUint16(q+28,true),xl=cd.getUint16(q+30,true),cl=cd.getUint16(q+32,true),lo=cd.getUint32(q+42,true);
+    const name=dec.decode(new Uint8Array(cd.buffer,q+46,nl));q+=46+nl+xl+cl;
+    const lh=new DataView(await file.slice(lo,lo+30).arrayBuffer());const start=lo+30+lh.getUint16(26,true)+lh.getUint16(28,true);
+    out[name]={method,blob:file.slice(start,start+sz)}}
+  return out}
+$('btnBak').onclick=async()=>{const note=$('bakNote');note.textContent='Building backup…';
+  try{const ls={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('tobd.'))ls[k]=localStorage.getItem(k)}}catch(e){}
+    const entries=[],mans=[];
+    for(const m of manTexts){const f=await idb.op('files','readonly',s=>s.get(m.id));if(!f)continue;const safe=m.name.replace(/[^\w.\- ]+/g,'_');const path=`manuals/${m.id}-${safe}`;entries.push({name:path,blob:f.blob});mans.push({id:m.id,name:m.name,pages:m.pages,empty:m.empty,file:path})}
+    const json=JSON.stringify({app:'tundra-obd',v:1,saved:new Date().toString(),ls,manuals:mans});
+    entries.unshift({name:'tundra-obd-backup.json',blob:new Blob([json])});
+    const zip=await makeZip(entries);const d=new Date();const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    await saveFile(`Tundra-OBD-backup-${ds}.zip`,zip);note.textContent=`Backup saved: ${mans.length} manual(s), ${(zip.size/1048576).toFixed(1)} MB.`}
+  catch(e){note.textContent=e&&e.code==='declined'?'Save cancelled.':'Backup failed: '+(e.message||e.code||e)}};
+$('bakIn').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const note=$('bakNote');
+  try{note.textContent='Reading backup…';const z=await readZip(file);const meta=z['tundra-obd-backup.json'];if(!meta)throw new Error('This zip is not a Tundra OBD backup');
+    const data=JSON.parse(await meta.blob.text());const mCount=data.manuals.length;
+    if(!await ask('Restore this backup?',`It has ${mCount} manual(s) plus settings, maintenance and odometer saved ${data.saved||''}. Those replace what's on this device now. Manuals already here are kept.`))return;
+    let added=0;for(const m of data.manuals){if(manTexts.some(x=>x.id===m.id))continue;const ent=z[m.file];if(!ent||ent.method!==0)continue;
+      const blob=new Blob([await ent.blob.arrayBuffer()],{type:'application/pdf'});await idb.op('files','readwrite',s=>s.put({id:m.id,name:m.name,blob}));
+      const rec={id:m.id,name:m.name,pages:m.pages,empty:m.empty};await idb.op('texts','readwrite',s=>s.put(rec));manTexts.push(rec);added++}
+    try{for(const[k,v]of Object.entries(data.ls||{}))localStorage.setItem(k,v)}catch(e){}
+    note.textContent=`Restored ${added} manual(s) and your settings. Reloading…`;setTimeout(()=>location.reload(),1200)}
+  catch(err){note.textContent='Restore failed: '+err.message}};
+
+/* ---------- settings & tabs ---------- */
+function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
+const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake'};
+for(const[id,k]of Object.entries(SET))$(id).value=cfg[k];
+$('btnSave').onclick=()=>{for(const[id,k]of Object.entries(SET)){const v=$(id).value;cfg[k]=isNaN(+v)||['sUnits','sBaud','sWake','sSteerFlip','sRollFlip'].includes(id)?v:+v}store.set('cfg',cfg);$('saveNote').textContent='Saved.';render();renderMaint()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&elm.t&&cfg.wake==='1'&&navigator.wakeLock&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}});
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!navigator.bluetooth&&!navigator.serial)$('dashNote').textContent=isIOS?'On iPad, Safari can\'t talk to Bluetooth adapters. Open this same page in the free Bluefy browser from the App Store. Simulator mode works here.':'This browser can\'t talk to OBD adapters. Use Chrome or Edge on Windows or Android. Simulator mode works anywhere.';
+else if(!navigator.serial)$('via').querySelector('[value=serial]').disabled=true;
+render();renderMaint();
+}
+</script>
+</body>
+</html>
