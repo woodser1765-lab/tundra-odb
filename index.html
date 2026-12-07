@@ -236,7 +236,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
     <div class="card">
       <h2>Vehicle info</h2>
-      <div class="row"><button id="btnVin">Read VIN</button></div>
+      <div class="row"><button id="btnVin">Read VIN and software version</button></div>
       <table id="vinfo"><tbody></tbody></table>
     </div>
   </div>
@@ -512,6 +512,7 @@ class SimT{
     if(c==='07')return this.frame('7E8',[0x47,1,0x01,0x71]);
     if(c==='0A')return this.frame('7E8',[0x4A,0]);
     if(c==='04')return this.frame('7E8',[0x44]);
+    if(c==='0904'){const id=[...'30CN6001'].map(x=>x.charCodeAt(0));while(id.length<16)id.push(0);return this.frame('7E8',[0x49,0x04,0x01,...id])}
     if(c==='0902'){const vin='5TFDY5F1XJX000000';return this.frame('7E8',[0x49,0x02,0x01,...[...vin].map(x=>x.charCodeAt(0))])}
     if(this.hdr==='7B0'&&c==='2101'){const k=Math.round(s.kph);return this.frame('7B8',[0x61,0x01,k,k,k,k,0x00,0x00])}
     if(this.hdr==='7B0'&&c==='2107'){const sb=x=>{const v=Math.round(x);return v<0?256+v:v};const pr=(window.__simPitch||0)*Math.PI/180,rr=(window.__simRoll||0)*Math.PI/180;
@@ -766,7 +767,10 @@ $('btnReady').onclick=async()=>{if(!elm.t)return setStat('Connect first','');con
   $('ready').innerHTML=`<p><b>${A&0x80?'Check-engine light is ON. ':''}${inc?inc+' monitor(s) incomplete.':'All supported monitors complete.'}</b> <span class="muted small">Inspection rules for incomplete monitors vary by state.</span></p><table><tbody>${rows.join('')}</tbody></table>`};
 $('btnVin').onclick=async()=>{if(!elm.t)return setStat('Connect first','');const x=pick(parse(await send('0902',5000)),0x49);
   const vin=x?String.fromCharCode(...x.data.slice(3).filter(b=>b>=48&&b<=90)):'';const rv=await send('ATRV');
-  const rows=[['VIN',vin||'Not reported'],['Adapter voltage',rv],['Supported PIDs',[...supported].length]];if(odo)rows.push(['Odometer synced',new Date(odo.at).toLocaleDateString()]);
+  const cx=pick(parse(await send('0904',5000)),0x49);let cal='';if(cx){const d=cx.data.slice(3);const ids=[];for(let i=0;i<d.length;i+=16){const t=String.fromCharCode(...d.slice(i,i+16).filter(b=>b>=32&&b<127)).trim();if(t)ids.push(t)}cal=ids.join(', ')}
+  const OLD_CAL=['30CN5001','30CN6001'],NEW_CAL=['30CN5101','30CN5201','30CN6101','30CN6201'];
+  const tsb=!cal?'':OLD_CAL.some(c=>cal.includes(c))?'OLD software: Toyota TSB T-SB-0166-19 (rich/lean codes, negative fuel trims on Flex-Fuel 5.7L) calls for an ECM update. Ask a Toyota dealer.':NEW_CAL.some(c=>cal.includes(c))?'Updated software from TSB T-SB-0166-19 is installed.':'Not one of the 2018 Tundra IDs listed in TSB T-SB-0166-19 (that list covers 4WD tow-package trucks). A dealer can confirm.';
+  const rows=[['VIN',vin||'Not reported'],['Engine software (calibration ID)',cal||'Not reported'],...(tsb?[['Fuel trim TSB',tsb]]:[]),['Adapter voltage',rv],['Supported PIDs',[...supported].length]];if(odo)rows.push(['Odometer synced',new Date(odo.at).toLocaleDateString()]);
   $('vinfo').tBodies[0].innerHTML=rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')};
 
 /* ---------- Toyota PID lab + pinned slots ---------- */
