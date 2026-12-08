@@ -228,8 +228,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <h2>Trouble codes</h2>
       <div class="row">
         <button id="btnCodes" class="pri">Read codes</button>
+        <button id="btnAllCodes">Scan all modules</button>
         <button id="btnClear" class="dng">Clear codes…</button>
       </div>
+      <div id="allCodes"></div>
       <div id="milLine" class="muted"></div>
       <div id="codes"><p class="muted">Connect, then read codes. Stored, pending and permanent codes are all checked.</p></div>
     </div>
@@ -391,8 +393,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li>The table shows values that changed with each shift and stayed steady otherwise. Tap <b>Use as 4WD status</b> on the best match. If nothing shows up, tap <b>Copy report for Claude</b> and paste it in the chat.</li>
     </ol>
     <p class="muted small" style="margin:4px 0">Tip: after each shift, wait until the 4WD light on the dash stops flashing before taking the snapshot. If it keeps flashing, roll a few feet so the transfer case can engage.</p>
-    <div class="row"><select id="dMod" style="width:auto"><option value="ALL">All modules (best for 4WD, takes a few minutes)</option><option value="7B0">ABS / stability control (7B0)</option><option value="7E0">Engine (7E0)</option><option value="7E1">Transmission (7E1)</option><option value="7C0">Gauge cluster (7C0)</option><option value="CUSTOM">Other module…</option></select>
-      <input id="dHdr" placeholder="Header, e.g. 7A1" style="max-width:150px;display:none">
+    <div class="row"><select id="dMod" style="width:auto"><option value="ALL">All modules (best for 4WD, takes a few minutes)</option><option value="7B0">ABS / stability control (7B0)</option><option value="7E0">Engine (7E0)</option><option value="7E1">Transmission (7E1)</option><option value="7C0">Gauge cluster (7C0)</option><option value="EXT750">Body gateway 750: every sub-address (finds tire pressure, body, radar…)</option><option value="CUSTOM">Other module…</option></select>
+      <input id="dHdr" placeholder="Header, e.g. 7A1 or 750/2A" style="max-width:190px;display:none">
       <button id="dScan" class="pri">Scan</button><span id="dProg" class="muted small"></span></div>
     <div class="row"><input id="dLabel" placeholder="Label, e.g. 2WD" style="max-width:180px"><button id="dSnap">Take snapshot</button><button id="dClear">Clear</button>
       <select id="dWatch" style="width:auto"><option value="">Watch a block live…</option></select></div>
@@ -456,6 +458,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Low tire warning (psi, 0 = off)<input id="sTireLow" type="number" step="1"></label>
       <label class="f">Flip side-tilt direction<select id="sRollFlip"><option value="0">No</option><option value="1">Yes</option></select></label>
       <label class="f">USB baud rate<select id="sBaud"><option>38400</option><option>115200</option><option>9600</option><option>500000</option></select></label>
+      <label class="f">Fuel display<select id="sFuelU"><option value="mpg">Miles per gallon (L/100km)</option><option value="gph">Gallons per hour (L/h)</option></select></label>
       <label class="f">Smoothing (average over)<select id="sSmooth"><option value="0">Off (live)</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       <label class="f">Smooth which readings<select id="sSmoothG"><option value="tiles">Tiles only</option><option value="all">Tiles, gauges and HUD</option></select></label>
       <label class="f">Charging warning below (V)<input id="sChg" type="number" step="0.1"></label>
@@ -507,7 +510,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{const v=localStorage.getItem('tobd.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tobd.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
+const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',fuelU:'mpg',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
 const C2F=c=>c*9/5+32, KM2MI=0.621371;
 const conEl=$('con');let conLines=[];
 function clog(s){conLines.push(s);if(conLines.length>400)conLines=conLines.slice(-300);conEl.textContent=conLines.join('\n');conEl.scrollTop=conEl.scrollHeight}
@@ -573,6 +576,8 @@ class SimT{
     if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
     const s=this.state(),r=Math.round;
     const m=c.slice(0,2),p=c.slice(2,4);
+    if(m==='01'&&c.length>4){const out=[0x41];for(let i=2;i+1<c.length;i+=2){const one=this.reply('01'+c.slice(i,i+2));if(/NO DATA/.test(one))continue;const b=one.split('\r').map(l=>l.split(' ').slice(1).map(x=>parseInt(x,16)));
+        let data=b[0][0]>>4===0?b[0].slice(1,1+b[0][0]):[];out.push(...data.slice(1))}return out.length>1?this.frame('7E8',out):'NO DATA'}
     if(m==='01'){const v={'00':[0xBF,0xBF,0xB8,0x13],'20':[0x80,0x07,0xF0,0x19],'40':[0xFE,0xD0,0x80,0x00],
       '01':[window.__simMil?0x81:0x00,0x07,0x65,0x04],'04':[r(s.load*2.55)],'05':[r(s.cool+40)],'06':[128+3],'07':[128+5],'08':[128+2],'09':[128+6],
       '0B':[r(40+s.load/2)],'0C':[(r(s.rpm*4)>>8)&255,r(s.rpm*4)&255],'0D':[r(s.kph)],'0E':[r((10+64)*2)],'0F':[r(28+40)],
@@ -603,6 +608,9 @@ class SimT{
       if(mid===0x71||mid===0x72)recs=rec(0x91,0x27,mid===0x71?600:900,500,0xFFFF);
       if([1,2,5,6].includes(mid))recs=[...rec(0x01,0x0A,0x0E10,0x0C00,0x1000),...rec(0x02,0x0A,0x0300,0,0x0600)];
       return recs?this.frame('7E8',[0x46,...recs]):'NO DATA'}
+    if(c==='1902FF'&&this.hdr==='7B0')return this.frame('7B8',[0x59,0x02,0xFF,0x41,0x24,0x00,0x09]);
+    if(c==='1800FF00'&&this.hdr==='750'&&this.cea==='40')return this.frame('758',[0x58,0x01,0x95,0x62,0x20]).replace(/^758 /,'758 F1 ');
+    if(c==='3E00'&&this.hdr==='750'&&this.cea&&['2A','40','58'].includes(this.cea))return this.frame('758',[0x7E,0x00]).replace(/^758 /,'758 F1 ');
     if(c==='221627'&&this.hdr==='7E1'){const f=C2F(s.trans);const A=Math.max(0,Math.min(255,r((f+40)*255/459)));return this.frame('7E9',[0x62,0x16,0x27,A,0])}
     return'NO DATA'}
 }
@@ -698,7 +706,7 @@ async function connect(){
     await scanSupported();
     setStat('Connected — '+t.name,'on');$('btnConn').textContent='Disconnect';
     try{if(cfg.wake==='1'&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
-    Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});Object.assign(sl,{state:null,session:false,pend:null});Object.assign(m6,{session:false,misT:0,misPrev:null,misTot:null,sup:null,misSup:null,conT:Date.now()});live={};liveT={};loadSong();maintOnConnect();
+    Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});Object.assign(sl,{state:null,session:false,pend:null});multiOK=null;multiFail=0;Object.assign(m6,{session:false,misT:0,misPrev:null,misTot:null,sup:null,misSup:null,conT:Date.now()});live={};liveT={};loadSong();maintOnConnect();
     polling=true;poll();
   }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
   $('btnConn').disabled=false}
@@ -723,12 +731,30 @@ let slowI=0, lastTT=0, cycleT=performance.now();
 async function readPid(code){
   const x=pick(parse(await send('01'+code)),0x41);
   if(x&&x.data[1]===parseInt(code,16)&&x.data.length>=2){live[code]=P[code].f(x.data.slice(2));liveT[code]=Date.now();if(code==='0D')onSpeed(live[code])}}
+/* data length of each mode-01 PID, needed to split a combined (multi-PID) answer */
+const PLEN={'03':2,'04':1,'05':1,'06':1,'07':1,'08':1,'09':1,'0A':1,'0B':1,'0C':2,'0D':1,'0E':1,'0F':1,'10':2,'11':1,'1F':2,'21':2,'23':2,'2E':1,'2F':1,'31':2,'33':1,'42':2,'43':2,'44':2,'45':1,'46':1,'4C':1,'5C':1,'5E':2,'A6':4};
+let multiOK=null,multiFail=0;
+/* SAE J1979 lets one mode-01 request carry up to six PIDs; one round trip instead of six */
+async function readMulti(codes){
+  const all=parse(await send('01'+codes.join(''),1500)).filter(r=>r.data[0]===0x41).sort((p,q)=>q.data.length-p.data.length);const x=all[0];if(!x)return false;
+  const d=x.data;let i=1,got=0;const now=Date.now();
+  while(i<d.length){const pid=h2(d[i]),n=PLEN[pid];if(!n||!P[pid]||i+n>=d.length+0)break;const v=d.slice(i+1,i+1+n);if(v.length<n)break;
+    live[pid]=P[pid].f(v);liveT[pid]=now;if(pid==='0D')onSpeed(live[pid]);got++;i+=1+n}
+  return got===codes.length}
 async function poll(){
   while(polling&&elm.t){
-    for(const c of FAST)if(supported.has(c))await readPid(c);
+    const fast=FAST.filter(c=>supported.has(c)&&PLEN[c]);
+    const slowNext=SLOW.filter(c=>supported.has(c));
+    if(multiOK!==false&&fast.length){
+      const batch=fast.slice(0,6);const sc=slowNext.length?slowNext[slowI%slowNext.length]:null;if(sc&&PLEN[sc]&&batch.length<6&&!batch.includes(sc))batch.push(sc);
+      const ok=await readMulti(batch);
+      if(ok){multiOK=true;multiFail=0;if(sc&&batch.includes(sc))slowI++}
+      else{multiFail++;if(multiOK!==true||multiFail>=3){multiOK=false;clog('Combined requests not supported; using one PID per request.')}for(const c of fast)await readPid(c)}}
+    else for(const c of FAST)if(supported.has(c))await readPid(c);
     if(await startWatch())continue;
     const slow=SLOW.filter(c=>supported.has(c));
-    if(slow.length){await readPid(slow[slowI%slow.length]);slowI++}
+    if(slow.length&&multiOK!==true){await readPid(slow[slowI%slow.length]);slowI++}
+    else if(slow.length&&multiOK===true&&!PLEN[slow[slowI%slow.length]]){await readPid(slow[slowI%slow.length]);slowI++}
     await pollSlots();
     await milCheck();await m6Auto();await wsPoll();
     const now=performance.now();const dt=(now-cycleT)/1000;cycleT=now;
@@ -817,7 +843,7 @@ let spdPrev=null, hardOn=false, accel=0;
 function onSpeed(kph){const t=performance.now();if(spdPrev){const dt=(t-spdPrev[1])/1000;if(dt>0.2&&dt<3){accel=(kph-spdPrev[0])*KM2MI/dt;
   if(!hardOn&&accel>=7){trip.hardA++;hardOn=true;hardAlert()}else if(!hardOn&&accel<=-7){trip.hardB++;hardOn=true;speak('brake','Hard stop.',60000)}else if(Math.abs(accel)<3)hardOn=false}}accOnSpeed(kph,t);spdPrev=[kph,t]}
 let odo=store.get('odo',null); // {km, at}
-let mpgNow=null, saveT=0, hist={rpmIdle:[],cool:[]};
+let mpgNow=null, gphNow=null, saveT=0, hist={rpmIdle:[],cool:[]};
 function fuelLph(){
   if(live['5E']!=null&&Date.now()-liveT['5E']<15000)return live['5E'];
   if(live['10']==null)return null;
@@ -828,7 +854,7 @@ function tick(dt){
   const kph=live['0D']||0;trip.sec+=dt;if(kph<1&&(live['0C']||0)>300)trip.idle+=dt;
   const km=kph*dt/3600;trip.km+=km;if(odo)odo.km+=km;if(kph*KM2MI>65)trip.kmFast+=km;
   const lph=fuelLph();if(lph!=null){const L=lph*dt/3600*(1+cfg.mpgCor/100);trip.fuelL+=L;if(kph<1)trip.idleL+=L}
-  if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);mpgNow=kph>2?(kph*KM2MI)/gph:0}else mpgNow=null;
+  if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);gphNow=gph;mpgNow=kph>2?(kph*KM2MI)/gph:0}else{mpgNow=null;gphNow=lph!=null?0:null}
   if(kph<1&&live['0C']){hist.rpmIdle.push(live['0C']);if(hist.rpmIdle.length>120)hist.rpmIdle.shift()}
   if(live['05']!=null)hist.cool.push([trip.sec,live['05']]);if(hist.cool.length>600)hist.cool.shift();
   alertsTick(dt);startTick();extraTick(dt);
@@ -856,13 +882,14 @@ function tileHTML(code){
   if(code==='GEAR')return gearTile();
   if(code==='TT'||code==='TT2'){k=code==='TT'?'Trans temp (pan)':'Converter temp';if(!slots[code])na=true;else if(live[code]!=null){const x=sv(code);[v,u]=cfg.units==='us'?[C2F(x),'°F']:[x,'°C'];stale=Date.now()-liveT[code]>20000}else u=cfg.units==='us'?'°F':'°C'}
   else if(code==='MIS'){k='Misfires this drive';if(m6&&m6.misTot!=null)v=m6.misTot;else na=!!elm.t&&!!m6&&m6.misSup===false;u='count'}
-  else if(code==='MPG'){k=cfg.units==='us'?'Instant MPG':'Instant L/100km';const m=sv('MPG',mpgNow);if(m!=null){v=cfg.units==='us'?m:(m>0?235.215/m:0);d=1}na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
+  else if(code==='MPG'&&cfg.fuelU==='gph'){const us=cfg.units==='us';k='Fuel burn (tap for '+(us?'MPG':'L/100km')+')';const g=sv('GPH',gphNow);if(g!=null){v=us?g:g*3.78541;d=us?2:1}u=us?'gal/hr':'L/h';na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
+  else if(code==='MPG'){k=(cfg.units==='us'?'Instant MPG':'Instant L/100km')+' (tap for '+(cfg.units==='us'?'gal/hr':'L/h')+')';const m=sv('MPG',mpgNow);if(m!=null){v=cfg.units==='us'?m:(m>0?235.215/m:0);d=1}na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
   else{const p=P[code];k=p.n;d=p.d;if(!supported.has(code)&&elm.t)na=true;if(live[code]!=null){[v,u]=disp(code,sv(code));stale=Date.now()-liveT[code]>20000}else u=disp(code,0)[1]}
   let cls='tile';const wF=x=>cfg.units==='us'?x:(x-32)*5/9;
   if(v!=null){if(code==='05'&&v>=wF(cfg.cool))cls+=' bad';if((code==='TT'||code==='TT2')&&v>=wF(cfg.trans))cls+=' bad';if(code==='MIS'&&v>0)cls+=' warn';if(code==='42'&&v<cfg.volt)cls+=' warn';
     if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn'}
   if(na)cls+=' na';
-  return`<div class="${cls}"><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
+  return`<div class="${cls}"${code==='MPG'?' data-fuelu="1" role="button" tabindex="0" style="cursor:pointer"':''}><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
 function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F'].includes(c))).map(tileHTML).join('')}
 function alerts(){
   const a=[],wF=x=>cfg.units==='us'?x:(x-32)*5/9,U=cfg.units==='us'?'°F':'°C';
@@ -892,6 +919,7 @@ function render(){
   const idleGal=trip.idleL/3.78541, fastPct=trip.km>0.1?trip.kmFast/trip.km*100:null;
   const tr=['06','07','08','09'].map(c=>live[c]);const trimTot=tr.every(x=>x!=null)?Math.max(Math.abs(tr[0]+tr[1]),Math.abs(tr[2]+tr[3])):null;
   $('ecoTiles').innerHTML=T('Idle fuel this trip',us?idleGal.toFixed(2):trip.idleL.toFixed(2),us?'gal':'L')+T('Idle cost',(idleGal*cfg.gas).toFixed(2),'$')+
+    T('Burning now',gphNow==null?'—':(us?gphNow.toFixed(2):(gphNow*3.78541).toFixed(1)),us?'gal/hr':'L/h')+T('Avg idle burn',trip.idle>60?(us?(idleGal/(trip.idle/3600)).toFixed(2):(trip.idleL/(trip.idle/3600)).toFixed(1)):'—',us?'gal/hr':'L/h')+
     T('Hard accelerations',trip.hardA,'')+T('Hard stops',trip.hardB,'')+T('Miles over 65 mph',fastPct==null?'—':Math.round(fastPct),'%')+
     `<div class="tile ${trimTot!=null&&trimTot>=10?'warn':''}"><div class="k">Engine fuel trim (worst bank)</div><div class="v">${trimTot==null?'—':trimTot.toFixed(1)}<span class="u">%</span></div></div>`;
   health()}
@@ -967,13 +995,14 @@ function evalFx(fx,d){
 const cmdList=t=>(t||'').toUpperCase().split(/[;,\s]+/).map(x=>x.trim()).filter(x=>/^AT[0-9A-Z ]+$/.test(x));
 /* one request to a Toyota module; returns {ecu,d,raw} or {err,raw} */
 async function runReq(p){
-  const hdr=(p.hdr||'').trim().toUpperCase(),cmd=(p.cmd||'').trim().toUpperCase().replace(/\s/g,'');
-  if(!/^[0-9A-F]{3}$/.test(hdr)||!/^[0-9A-F]{4,6}$/.test(cmd))return{err:'Header must be 3 hex digits (e.g. 7E1); request 4–6 hex digits.',raw:''};
-  const init=cmdList(p.init),done=cmdList(p.done),ext=init.some(c=>/^ATCEA[0-9A-F]{2}$/.test(c));
+  let hdr=(p.hdr||'').trim().toUpperCase();const cmd=(p.cmd||'').trim().toUpperCase().replace(/\s/g,'');
+  let ea=null;if(/^[0-9A-F]{3}\/[0-9A-F]{2}$/.test(hdr)){ea=hdr.slice(4);hdr=hdr.slice(0,3)}
+  if(!/^[0-9A-F]{3}$/.test(hdr)||!/^[0-9A-F]{2,8}$/.test(cmd))return{err:'Header must be 3 hex digits (e.g. 7E1, or 750/2A for an extended address); request 2–8 hex digits.',raw:''};
+  const init=cmdList(p.init),done=cmdList(p.done);if(ea){init.unshift('ATCEA'+ea);done.push('ATCEA')}const ext=init.some(c=>/^ATCEA[0-9A-F]{2}$/.test(c));
   const raw=await exclusive(async()=>{for(const c of init)await rawSend(c);await rawSend('ATSH'+hdr);const r=await rawSend(cmd,3000);await rawSend('ATSH7DF');for(const c of done)await rawSend(c);return r});
   const sid=parseInt(cmd.slice(0,2),16)+0x40;const x=pick(parse(raw,ext),sid);
   if(!x)return{err:'No usable answer.'+(/7F/.test(raw)?' 7F means the module rejected the request (not supported).':''),raw};
-  return{ecu:x.ecu,d:x.data.slice(cmd.length/2),raw}}
+  return{ecu:x.ecu,d:x.data.slice(Math.min(cmd.length/2,3)),raw,all:x.data}}
 function toInternal(slot,v,unit){if(slot==='TT'||slot==='TT2')return unit==='F'?(v-32)*5/9:v;if(slot==='STEER')return v;return unit==='bar'?v*14.5038:unit==='kPa'?v*0.145038:v}
 async function runCustom(p,quiet){const r=await runReq(p);if(r.err){if(!quiet)$('labOut').textContent=r.err+(r.raw?'\n\nRaw:\n'+r.raw:'');return null}
   let v;try{v=evalFx(p.fx,r.d)}catch(e){if(!quiet)$('labOut').textContent='Formula error: '+e.message;return null}
@@ -991,8 +1020,9 @@ $('pinList').onclick=e=>{const k=e.target.dataset.unpin;if(!k)return;delete slot
 
 /* ---------- log & console ---------- */
 let logging=false, rows=[];const LCOLS=['0C','0D','05','TT','TT2','10','11','04','06','07','08','09','0F','42','2F'];
-function logRow(){if(rows.length>=50000)return;rows.push([new Date().toLocaleTimeString(),...LCOLS.map(c=>live[c]==null?'':(+live[c]).toFixed(2)),mpgNow==null?'':mpgNow.toFixed(1)]);$('logN').textContent=rows.length+' rows'}
-function csv(){return['time,'+LCOLS.map(c=>c==='TT'?'trans_C':c==='TT2'?'conv_C':P[c].n.replace(/,/g,'')+(P[c].u==='T'?' C':P[c].u==='V'?' kmh':'')).join(',')+',inst_mpg',...rows.map(r=>r.join(','))].join('\n')}
+function logRow(){if(rows.length>=50000)return;const tm=trip.fuelL>0.01?(trip.km*KM2MI)/(trip.fuelL/3.78541):null;const g=typeof gearEst!=='undefined'&&gearEst?gearEst:null;
+  rows.push([new Date().toLocaleTimeString(),...LCOLS.map(c=>live[c]==null?'':(+live[c]).toFixed(2)),mpgNow==null?'':mpgNow.toFixed(1),gphNow==null?'':gphNow.toFixed(3),tm==null?'':tm.toFixed(1),g?g.g:'',g?(g.lock?1:0):'',...['FL','FR','RL','RR'].map(k=>live[k]==null?'':live[k].toFixed(1))]);$('logN').textContent=rows.length+' rows'}
+function csv(){return['time,'+LCOLS.map(c=>c==='TT'?'trans_C':c==='TT2'?'conv_C':P[c].n.replace(/,/g,'')+(P[c].u==='T'?' C':P[c].u==='V'?' kmh':'')).join(',')+',inst_mpg,fuel_gph,trip_mpg,gear,tcc_locked,tire_FL_psi,tire_FR_psi,tire_RL_psi,tire_RR_psi',...rows.map(r=>r.join(','))].join('\n')}
 $('btnLog').onclick=()=>{logging=!logging;$('btnLog').textContent=logging?'Stop logging':'Start logging'};
 $('btnCsv').onclick=async()=>{try{await saveFile('tundra-log-'+new Date().toLocaleDateString().replace(/\//g,'-')+'.csv',new Blob([csv()],{type:'text/csv'}))}catch(e){$('logN').textContent=e&&e.code==='declined'?'Save cancelled':'Save failed; use Copy CSV'}};
 $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('logN').textContent='Copied '+rows.length+' rows'}catch(e){$('logN').textContent='Copy blocked by browser; use Save CSV'}};
@@ -1171,7 +1201,9 @@ async function modPresent(hdr){const r=await runReq({hdr,cmd:'3E00'});if(!r.err)
 $('dMod').onchange=e=>{$('dHdr').style.display=e.target.value==='CUSTOM'?'':'none'};
 $('dScan').onclick=async()=>{if(!elm.t){$('dProg').textContent='Connect first.';return}
   let mods=$('dMod').value==='ALL'?MODS:$('dMod').value==='CUSTOM'?[$('dHdr').value.trim().toUpperCase()]:[$('dMod').value];
-  if(mods.some(m=>!/^[0-9A-F]{3}$/.test(m))){$('dProg').textContent='Header must be 3 hex digits, like 7A1.';return}
+  if($('dMod').value==='EXT750'){$('dScan').disabled=true;mods=[];for(let a=0;a<256;a++){const h='750/'+h2(a);$('dProg').textContent=`Body gateway 750: sub-address ${h2(a)} (${a+1}/256)… found ${mods.length}`;if(!elm.t)break;if(await modPresent(h))mods.push(h)}
+    store.set('ext750',mods);if(!mods.length){$('dScan').disabled=false;$('dProg').textContent='No sub-address on 750 answered.';return}}
+  if(mods.some(m=>!/^[0-9A-F]{3}(\/[0-9A-F]{2})?$/.test(m))){$('dProg').textContent='Header must be 3 hex digits, like 7A1 (or 750/2A).';return}
   disc.blocks=[];disc.snaps=[];disc.mods=[];renderDisc();$('dScan').disabled=true;
   for(const hdr of mods){$('dProg').textContent=`Checking whether module ${hdr} is there…`;if(mods.length>1&&!await modPresent(hdr))continue;disc.mods.push(hdr);
     for(let i=1;i<=0x3F;i++){const cmd='21'+h2(i);$('dProg').textContent=`Module ${hdr}: block ${cmd} (${i}/63)…`;const d=await readBlock(hdr,cmd);if(d&&d.length)disc.blocks.push(hdr+':'+cmd)}}
@@ -1408,7 +1440,7 @@ $('bakIn').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(
 var sbuf={};
 function smoothPush(){const now=Date.now();
   const push=(k,v,t)=>{if(v==null||!isFinite(v))return;const b=sbuf[k]||(sbuf[k]=[]);if(!b.length||b[b.length-1][0]!==t)b.push([t,v]);while(b.length&&now-b[0][0]>65000)b.shift()};
-  for(const k in live)push(k,live[k],liveT[k]||now);push('MPG',mpgNow,now)}
+  for(const k in live)push(k,live[k],liveT[k]||now);push('MPG',mpgNow,now);push('GPH',gphNow,now)}
 function sv(k,raw){const v=raw!==undefined?raw:live[k];const w=(+cfg.smooth||0)*1000;if(!w||v==null||!sbuf)return v;const b=sbuf[k];if(!b||!b.length)return v;
   const now=Date.now();let s=0,n=0;for(let i=b.length-1;i>=0&&now-b[i][0]<=w;i--){s+=b[i][1];n++}return n?s/n:v}
 function running0(){return(live['0C']||0)>500}
@@ -1630,7 +1662,7 @@ function renderExtra(){$('gearTxt').textContent=gearText();$('whlTxt').textConte
   const tt=Math.max(live.TT??-99,live.TT2??-99);const tf=x=>us?Math.round(C2F(x))+'°F':Math.round(x)+'°C';
   $('hudTT').textContent=tt>-99?'Trans '+tf(tt):'';$('hudTT').className=tt>-99&&C2F(tt)>=cfg.trans?'hwarn':'';
   $('hudCool').textContent=live['05']!=null?'Coolant '+tf(live['05']):'';$('hudCool').className=live['05']!=null&&C2F(live['05'])>=cfg.cool?'hwarn':'';
-  const m=sv('MPG',mpgNow);$('hudMpg').textContent=m!=null&&us?m.toFixed(1)+' mpg':''}
+  if(cfg.fuelU==='gph'){const g=sv('GPH',gphNow);$('hudMpg').textContent=g==null?'':us?g.toFixed(2)+' gal/hr':(g*3.78541).toFixed(1)+' L/h'}else{const m=sv('MPG',mpgNow);$('hudMpg').textContent=m!=null&&us?m.toFixed(1)+' mpg':''}}
 $('btnHud').onclick=async()=>{$('hud').hidden=false;$('hudIn').classList.toggle('mir',hudMir);try{await document.documentElement.requestFullscreen()}catch(e){}renderExtra()};
 $('hudX').onclick=async()=>{$('hud').hidden=true;try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 $('hudMir').onclick=()=>{hudMir=!hudMir;store.set('hudMir',hudMir);$('hudIn').classList.toggle('mir',hudMir)};
@@ -1670,11 +1702,31 @@ $('cmdTest').onclick=async()=>{if(!elm.t)return($('cmdNote').textContent='Connec
   for(const x of all){n++;$('cmdNote').textContent=`Trying ${n} of ${all.length}: ${x.h?x.h+' ':''}${x.c}`;if(await cmdRun(x))ok++;if(n%10===0)renderCmds()}
   store.set('cmdOK',cmdOK);$('cmdTest').disabled=false;$('cmdNote').textContent=`${ok} of ${all.length} commands work on your truck.`;$('cmdOnly').checked=true;renderCmds()};
 $('cmdOnly').onchange=renderCmds;$('cmdFind').oninput=renderCmds;
+
+/* ---------- trouble codes from every module (read-only: UDS 19 02, KWP 18 00 / 13) ---------- */
+var DTC_MODS=[['7E0','Engine'],['7E1','Transmission'],['7B0','ABS / stability control'],['7C0','Gauge cluster'],['7C4','Air conditioning'],['7D0','Module 7D0'],['780','Airbags (SRS)'],['7A1','Module 7A1'],['7A2','Module 7A2'],['7B1','Module 7B1'],['781','Module 781'],['791','Module 791'],['7C8','Module 7C8'],['7E2','Module 7E2']];
+function dtc3(b1,b2,b3){return dtcStr(b1,b2)+(b3?'-'+h2(b3):'')}
+function stTxt(s){const t=[];if(s&8)t.push('confirmed');if(s&4)t.push('pending');if(s&1)t.push('failing now');if(!t.length&&s&0x20)t.push('failed since clear');return t.join(', ')||'history'}
+async function readModCodes(hdr){
+  let r=await runReq({hdr,cmd:'1902FF'});
+  if(!r.err&&r.all&&r.all[0]===0x59){const d=r.all.slice(3),out=[];for(let i=0;i+3<d.length;i+=4){if(!(d[i]|d[i+1]|d[i+2]))continue;out.push({code:dtc3(d[i],d[i+1],d[i+2]),st:stTxt(d[i+3])})}return{via:'UDS',out}}
+  r=await runReq({hdr,cmd:'1800FF00'});
+  if(!r.err&&r.all&&r.all[0]===0x58){const d=r.all.slice(2),out=[];for(let i=0;i+2<d.length;i+=3){if(!(d[i]|d[i+1]))continue;out.push({code:dtcStr(d[i],d[i+1]),st:stTxt(d[i+2])})}return{via:'KWP',out}}
+  r=await runReq({hdr,cmd:'13'});
+  if(!r.err&&r.all&&r.all[0]===0x53){const d=r.all.slice(1),out=[];for(let i=0;i+1<d.length;i+=2){if(!(d[i]|d[i+1]))continue;out.push({code:dtcStr(d[i],d[i+1]),st:''})}return{via:'KWP',out}}
+  return null}
+$('btnAllCodes').onclick=async()=>{if(!elm.t)return setStat('Connect first','');const b=$('btnAllCodes');b.disabled=true;
+  const ext=(store.get('ext750',[])||[]).map(h=>[h,'Body gateway sub-address '+h.slice(4)]);const list=[...DTC_MODS,...ext];const res=[];
+  for(let i=0;i<list.length;i++){const[h,n]=list[i];$('allCodes').innerHTML=`<p class="muted">Asking ${esc(n)} (${i+1}/${list.length})…</p>`;const r=await readModCodes(h);if(r)res.push({h,n,...r})}
+  b.disabled=false;const tot=res.reduce((a,r)=>a+r.out.length,0);
+  $('allCodes').innerHTML=`<h3 style="margin-top:12px">All modules: ${res.length} answered, ${tot} code${tot===1?'':'s'}</h3>`+(res.length?`<table><tbody>${res.map(r=>`<tr><td><b>${esc(r.n)}</b><div class="muted small">${esc(r.h)} · ${r.via}</div></td><td>${r.out.length?r.out.map(c=>`<div><span class="code">${c.code}</span> ${esc(dtcDesc(c.code.slice(0,5)))}${c.st?` <span class="muted small">(${esc(c.st)})</span>`:''}</div>`).join(''):'<span class="pill ok">No codes</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No module answered a trouble-code request. Some Toyota modules only answer Techstream.</p>')+
+    `<p class="muted small">Read-only requests. Codes from body, ABS and other modules don't light the check-engine light. Letters after the dash are the fault type. Run "Body gateway 750: every sub-address" on the Toyota PIDs tab first to include those modules.</p>`};
+$('tiles').addEventListener('click',e=>{if(!e.target.closest('[data-fuelu]'))return;cfg.fuelU=cfg.fuelU==='gph'?'mpg':'gph';store.set('cfg',cfg);const sel=$('sFuelU');if(sel)sel.value=cfg.fuelU;render()});
 /* ---------- settings & tabs ---------- */
 function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
-const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
+const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sFuelU:'fuelU',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
 for(const[id,k]of Object.entries(SET))$(id).value=cfg[k];
-$('btnSave').onclick=()=>{for(const[id,k]of Object.entries(SET)){const v=$(id).value;cfg[k]=isNaN(+v)||['sUnits','sBaud','sWake','sSteerFlip','sRollFlip','sSmoothG'].includes(id)?v:+v}store.set('cfg',cfg);$('saveNote').textContent='Saved.';render();renderMaint()};
+$('btnSave').onclick=()=>{for(const[id,k]of Object.entries(SET)){const v=$(id).value;cfg[k]=isNaN(+v)||['sUnits','sBaud','sWake','sSteerFlip','sRollFlip','sSmoothG','sFuelU'].includes(id)?v:+v}store.set('cfg',cfg);$('saveNote').textContent='Saved.';render();renderMaint()};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&elm.t&&cfg.wake==='1'&&navigator.wakeLock&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}});
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
