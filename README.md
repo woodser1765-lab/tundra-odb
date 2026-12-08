@@ -9,3 +9,10 @@ Open it at: https://woodser1765-lab.github.io/tundra-odb/
 - iPad: open in the Bluefy browser (Safari has no Web Bluetooth).
 
 The app stores settings, manuals and logs only in the browser on each device. Nothing is uploaded.
+
+## Mustang OBD (2021 Mustang 2.3L EcoBoost, 10-speed)
+
+A separate app for the Mustang lives in the `mustang/` folder:
+https://woodser1765-lab.github.io/tundra-odb/mustang/
+
+It keeps its own settings, logs and manuals, separate from the Tundra app.
