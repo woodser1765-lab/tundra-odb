@@ -240,6 +240,15 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <table id="vinfo"><tbody></tbody></table>
     </div>
   </div>
+  <div class="card" style="margin-top:12px" id="startCard">
+    <h2>Start log</h2>
+    <p class="muted small">Records every engine start: how long it cranked, battery voltage before and during the crank, how long the truck sat, coolant and fuel level, and fuel trims one minute after starting. <b>To catch the crank time, turn the key to ON, connect, then start the engine.</b> If you connect after it's running, the start is still logged without a crank time.</p>
+    <div id="slStatus" class="muted" style="margin:6px 0 10px"></div>
+    <div id="slSummary"></div>
+    <div class="row" style="margin-top:8px"><button id="btnSlCsv">Save CSV</button><button id="btnSlCopy">Copy report for Claude</button><button id="btnSlClear" class="dng">Clear start log…</button><span id="slNote" class="muted"></span></div>
+    <div style="overflow-x:auto;margin-top:8px"><table id="slTab"><thead><tr><th>When</th><th>Sat for</th><th class="num">Crank</th><th class="num">Battery before / lowest</th><th class="num">Coolant</th><th class="num">Fuel</th><th class="num">Trims at 1 min (B1 / B2)</th><th>Primed?</th></tr></thead><tbody></tbody></table></div>
+    <p class="muted small">"Sat for" counts from the last time this app saw the engine running, so drives without the app connected make it read long. Tick "Primed" when you cycled the key ON/OFF 2–3 times before cranking.</p>
+  </div>
 </section>
 
 <section id="v-eco" class="view">
@@ -491,15 +500,18 @@ class SimT{
   async open(onData){this.cb=onData;this.t0=Date.now();this.name='Simulator';this.hdr='7DF'}
   async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
   async close(){}
-  state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;let kph=window.__simPark?0:cyc<15?0:cyc<45?(cyc-15)*3.2:cyc<90?96+6*Math.sin(t/4):cyc<110?Math.max(0,96-(cyc-90)*4.8):0;
+  state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;
+    if(window.__simOff)return{t,kph:0,rpm:0,cool:24,maf:0,load:0,trans:24,volt:12.55+Math.random()*0.02};
+    if(window.__simCrankAt){const el=(Date.now()-window.__simCrankAt)/1000;if(el<(window.__simCrankSec||1))return{t,kph:0,rpm:170+Math.random()*30,cool:24,maf:1,load:40,trans:24,volt:10.1+Math.random()*0.3}}
+    let kph=window.__simPark?0:cyc<15?0:cyc<45?(cyc-15)*3.2:cyc<90?96+6*Math.sin(t/4):cyc<110?Math.max(0,96-(cyc-90)*4.8):0;
     const rpm=kph<1?640+Math.sin(t*3)*12:900+kph*15+Math.sin(t)*40;const cool=Math.min(90+Math.sin(t/30),20+t*1.2);
-    return{t,kph,rpm,cool,maf:rpm*0.009+kph*0.08,load:kph<1?22:30+kph/4,trans:Math.min(82,20+t*0.6)}}
+    return{t,kph,rpm,cool,maf:rpm*0.009+kph*0.08,load:kph<1?22:30+kph/4,trans:Math.min(82,20+t*0.6),volt:14.2}}
   frame(ecu,bytes){ // build ISO-TP frames, headers on, spaces on
     if(bytes.length<=7) return ecu+' '+[bytes.length,...bytes].map(h2).join(' ');
     const out=[];const L=bytes.length;out.push(ecu+' '+[0x10|(L>>8),L&255,...bytes.slice(0,6)].map(h2).join(' '));
     let i=6,sn=1;while(i<L){out.push(ecu+' '+[0x20|(sn&15),...bytes.slice(i,i+7)].map(h2).join(' '));i+=7;sn++}return out.join('\r')}
   reply(c){
-    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return'14.2V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
+    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
     const s=this.state(),r=Math.round;
     const m=c.slice(0,2),p=c.slice(2,4);
     if(m==='01'){const v={'00':[0xBF,0xBF,0xB8,0x13],'20':[0x80,0x07,0xF0,0x19],'40':[0xFE,0xD0,0x80,0x00],
@@ -615,7 +627,7 @@ async function connect(){
     await scanSupported();
     setStat('Connected — '+t.name,'on');$('btnConn').textContent='Disconnect';
     try{if(cfg.wake==='1'&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
-    Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});loadSong();maintOnConnect();
+    Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});Object.assign(sl,{state:null,session:false,pend:null});live={};liveT={};loadSong();maintOnConnect();
     polling=true;poll();
   }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
   $('btnConn').disabled=false}
@@ -643,6 +655,7 @@ async function readPid(code){
 async function poll(){
   while(polling&&elm.t){
     for(const c of FAST)if(supported.has(c))await readPid(c);
+    if(await startWatch())continue;
     const slow=SLOW.filter(c=>supported.has(c));
     if(slow.length){await readPid(slow[slowI%slow.length]);slowI++}
     await pollSlots();
@@ -650,6 +663,81 @@ async function poll(){
     const now=performance.now();const dt=(now-cycleT)/1000;cycleT=now;
     tick(Math.min(dt,5));render();
     if(!elm.t)break}}
+
+/* ---------- start log ---------- */
+let starts=store.get('starts',[]);           // newest last
+let lastRun=store.get('lastRun',null);       // {t, fuel} last moment the engine was seen running
+const sl={state:null,session:false,pend:null};
+function atrv(r){const m=/(\d+(\.\d+)?)\s*V/i.exec(r||'');return m?+m[1]:null}
+async function readOnce(code){const x=pick(parse(await send('01'+code,1500)),0x41);if(x&&x.data[1]===parseInt(code,16)){live[code]=P[code].f(x.data.slice(2));liveT[code]=Date.now();return live[code]}return null}
+function slStat(t){$('slStatus').textContent=t}
+/* Called each poll cycle. While the engine is off it takes over polling with a tight
+   battery-voltage + RPM loop so the crank is timed to a fraction of a second. */
+async function startWatch(){
+  const rpm=live['0C'];
+  if(rpm==null||Date.now()-(liveT['0C']||0)>5000)return false;
+  if(rpm>=400){if(sl.state==='armed')sl.state=null;return false}
+  if(rpm>=50)return false; // already cranking when we looked; let the loop below not double-count
+  sl.state='armed';const vs=[];let crankT=null,crankW=null,vmin=99,rest=null,lastR=0;
+  slStat('Engine off. Waiting for you to crank…');
+  while(polling&&elm.t){
+    const v=atrv(await send('ATRV',1200));const now=performance.now();
+    const x=pick(parse(await send('010C',1500)),0x41);let r=null;
+    if(x&&x.data[1]===0x0C){r=(x.data[2]*256+x.data[3])/4;live['0C']=r;liveT['0C']=Date.now()}
+    if(v!=null){live['42']=v;liveT['42']=Date.now()}
+    if(crankT==null){
+      if(v!=null){vs.push(v);if(vs.length>8)vs.shift();rest=vs.slice().sort((a,b)=>b-a)[0]}
+      const dip=v!=null&&rest!=null&&vs.length>=3&&v<rest-1.2;
+      if((r!=null&&r>=50&&r<400)||dip){crankT=now;crankW=Date.now();if(v!=null)vmin=v;slStat('Cranking…')}
+      else if(r!=null&&r>=400){ // started between samples: count what we can
+        crankT=now;crankW=Date.now()}
+      else if(now-lastR>1000){lastR=now;slStat(`Engine off. Waiting for you to crank… Battery ${v!=null?v.toFixed(2)+' V':'—'}`);render()}
+    }
+    if(crankT!=null){
+      if(v!=null)vmin=Math.min(vmin,v);
+      if(r!=null&&r>=500){await logStart({crank:(now-crankT)/1000,crankAt:crankW,rest,vmin:vmin<99?vmin:null});return true}
+      if(now-crankT>30000){await logStart({crank:null,fail:true,crankAt:crankW,rest,vmin:vmin<99?vmin:null});slStat('Cranked 30 s with no start. Logged as a failed start.');sl.state=null;return true}
+    }
+  }
+  return true}
+async function logStart(o){
+  sl.state=null;sl.session=true;
+  const t=o.crankAt||Date.now(),lr=lastRun?{...lastRun}:null;
+  const cool=await readOnce('05'),fuel=await readOnce('2F'),iat=await readOnce('0F');
+  const e={t,crank:o.crank==null?null:+o.crank.toFixed(2),fail:!!o.fail,rest:o.rest!=null?+o.rest.toFixed(2):null,vmin:o.vmin!=null?+o.vmin.toFixed(2):null,
+    satH:lr?+Math.max(0,(t-lr.t)/3600000).toFixed(1):null,cool,iat,fuel:fuel!=null?+fuel.toFixed(1):null,
+    refuel:!!(lr&&lr.fuel!=null&&fuel!=null&&fuel-lr.fuel>=8),primed:false,trims:null};
+  starts.push(e);if(starts.length>500)starts.shift();store.set('starts',starts);
+  if(!o.fail)sl.pend=e;
+  slStat(e.fail?'':e.crank==null?'Start logged (connected after the engine was running, so no crank time).':`Start logged: cranked ${e.crank.toFixed(1)} s.`);
+  if(e.crank!=null&&e.crank>=3)speak('crank',`Long crank, ${e.crank.toFixed(0)} seconds.`,0);
+  renderStarts()}
+/* called from tick(): remembers when the engine was last running, logs starts we joined late, grabs trims at 1 minute */
+function startTick(){
+  const rpm=live['0C'];if(rpm==null)return;
+  if(rpm>=400){
+    if(!sl.session&&sl.state!=='armed'&&live['1F']!=null&&Date.now()-(liveT['1F']||0)<20000){
+      sl.session=true;if(live['1F']<180)logStart({crank:null,crankAt:Date.now()-live['1F']*1000})}
+    if(sl.pend&&Date.now()-sl.pend.t>60000){const f=c=>live[c]!=null&&Date.now()-(liveT[c]||0)<30000?live[c]:null;
+      const s1=f('06'),l1=f('07'),s2=f('08'),l2=f('09');
+      if(l1!=null&&l2!=null){sl.pend.trims=[+((s1||0)+l1).toFixed(1),+((s2||0)+l2).toFixed(1)];store.set('starts',starts);sl.pend=null;renderStarts()}}
+    if(!lastRun||Date.now()-lastRun.t>10000){lastRun={t:Date.now(),fuel:live['2F']!=null?+live['2F'].toFixed(1):null};store.set('lastRun',lastRun)}}}
+function satTxt(h){if(h==null)return'—';if(h<1)return Math.round(h*60)+' min';if(h<48)return h.toFixed(1)+' h';return(h/24).toFixed(1)+' days'}
+function renderStarts(){
+  const us=cfg.units==='us',T=c=>c==null?'—':us?Math.round(C2F(c))+'°F':Math.round(c)+'°C';
+  const rows=starts.slice().reverse().map((e,i)=>{const idx=starts.length-1-i;const d=new Date(e.t);
+    const cr=e.fail?'<b style="color:var(--bad,#f87171)">no start</b>':e.crank==null?'<span class="muted">not seen</span>':(e.crank>=3?`<b style="color:var(--warn,#fbbf24)">${e.crank.toFixed(1)} s</b>`:e.crank.toFixed(1)+' s');
+    return`<tr><td>${d.toLocaleDateString()} ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</td><td>${satTxt(e.satH)}</td><td class="num">${cr}</td><td class="num">${e.rest!=null?e.rest.toFixed(2):'—'} / ${e.vmin!=null?e.vmin.toFixed(2):'—'} V</td><td class="num">${T(e.cool)}</td><td class="num">${e.fuel!=null?Math.round(e.fuel)+'%':'—'}${e.refuel?' <span class="muted small">refueled</span>':''}</td><td class="num">${e.trims?e.trims.map(x=>(x>0?'+':'')+x+'%').join(' / '):'—'}</td><td><input type="checkbox" data-prime="${idx}" ${e.primed?'checked':''}></td></tr>`}).join('');
+  $('slTab').querySelector('tbody').innerHTML=rows||'<tr><td colspan="8" class="muted">No starts logged yet.</td></tr>';
+  const timed=starts.filter(e=>e.crank!=null&&!e.fail);const avg=a=>a.length?(a.reduce((s,e)=>s+e.crank,0)/a.length).toFixed(1)+' s ('+a.length+')':'—';
+  const g=[['Sat under 1 day',e=>e.satH!=null&&e.satH<24&&!e.primed],['Sat 1–3 days',e=>e.satH!=null&&e.satH>=24&&e.satH<72&&!e.primed],['Sat 3+ days',e=>e.satH!=null&&e.satH>=72&&!e.primed],['Primed first',e=>e.primed],['After refueling',e=>e.refuel]];
+  $('slSummary').innerHTML=timed.length?`<table><tbody><tr>${g.map(([n])=>`<th>${n}</th>`).join('')}</tr><tr>${g.map(([,f])=>`<td>${avg(timed.filter(f))}</td>`).join('')}</tr></tbody></table><p class="muted small">Average crank time (number of starts). A healthy start is about 1 second.</p>`:''}
+$('slTab').addEventListener('change',e=>{const i=e.target.dataset.prime;if(i==null)return;starts[+i].primed=e.target.checked;store.set('starts',starts);renderStarts()});
+function slCsv(){const h='time,sat_hours,crank_s,failed,battery_before_V,battery_lowest_V,coolant_C,intake_C,fuel_pct,refueled,primed,total_trim_B1_1min,total_trim_B2_1min';
+  return h+'\n'+starts.map(e=>[new Date(e.t).toLocaleString().replace(/,/g,''),e.satH??'',e.crank??'',e.fail?1:0,e.rest??'',e.vmin??'',e.cool??'',e.iat??'',e.fuel??'',e.refuel?1:0,e.primed?1:0,e.trims?e.trims[0]:'',e.trims?e.trims[1]:''].join(',')).join('\n')}
+$('btnSlCsv').onclick=async()=>{try{await saveFile('tundra-starts-'+new Date().toLocaleDateString().replace(/\//g,'-')+'.csv',new Blob([slCsv()],{type:'text/csv'}))}catch(e){$('slNote').textContent=e&&e.code==='declined'?'Save cancelled':'Save failed; use Copy'}};
+$('btnSlCopy').onclick=async()=>{try{await navigator.clipboard.writeText('Tundra start log ('+starts.length+' starts)\n'+slCsv());$('slNote').textContent='Copied. Paste it to Claude.'}catch(e){$('slNote').textContent='Copy blocked by browser; use Save CSV'}};
+$('btnSlClear').onclick=async()=>{if(await ask('Clear the start log?','Deletes all '+starts.length+' logged starts on this device.')){starts=[];store.set('starts',starts);renderStarts()}};
 
 /* ---------- trip / odometer / MPG ---------- */
 const TRIP0=()=>({km:0,fuelL:0,sec:0,idle:0,idleL:0,kmFast:0,hardA:0,hardB:0,start:Date.now()});
@@ -672,7 +760,7 @@ function tick(dt){
   if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);mpgNow=kph>2?(kph*KM2MI)/gph:0}else mpgNow=null;
   if(kph<1&&live['0C']){hist.rpmIdle.push(live['0C']);if(hist.rpmIdle.length>120)hist.rpmIdle.shift()}
   if(live['05']!=null)hist.cool.push([trip.sec,live['05']]);if(hist.cool.length>600)hist.cool.shift();
-  alertsTick(dt);
+  alertsTick(dt);startTick();
   if(logging)logRow();
   if(Date.now()-saveT>10000){saveT=Date.now();saveTrip()}}
 function saveTrip(){store.set('trip',trip);if(odo)store.set('odo',odo)}
@@ -1136,7 +1224,7 @@ $('via').addEventListener('change',e=>envBlock(e.target.value));envBlock($('via'
 const AL_DEFS=[
  ['cool','Coolant hot','safety',1],['trans','Transmission hot','safety',1],['mil','Check-engine light came on','safety',1],
  ['volt','Low voltage while running','safety',1],['tire','Low tire pressure','safety',1],['lost','Adapter disconnected','safety',1],
- ['maint','Maintenance due (on connect)','heads',1],['fuel','Low fuel range','heads',1],['trim','Fuel trim out of range','heads',1],
+ ['maint','Maintenance due (on connect)','heads',1],['crank','Long crank (3 s or more)','heads',1],['fuel','Low fuel range','heads',1],['trim','Fuel trim out of range','heads',1],
  ['hard','Hard acceleration','coach',0],['brake','Hard stop','coach',0],['idle','Long idle (3 min)','coach',0],['sum','Trip summary when you disconnect','coach',0]];
 const al=Object.assign({on:true,quiet:false,hardMode:'voice',clip:8,en:Object.fromEntries(AL_DEFS.map(d=>[d[0],!!d[3]]))},store.get('alerts',{}));
 al.en=Object.assign(Object.fromEntries(AL_DEFS.map(d=>[d[0],!!d[3]])),al.en||{});
@@ -1251,7 +1339,7 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(!navigator.bluetooth&&!navigator.serial)$('dashNote').textContent=isIOS?'On iPad, Safari can\'t talk to Bluetooth adapters. Open this same page in the free Bluefy browser from the App Store. Simulator mode works here.':'This browser can\'t talk to OBD adapters. Use Chrome or Edge on Windows or Android. Simulator mode works anywhere.';
 else if(!navigator.serial)$('via').querySelector('[value=serial]').disabled=true;
-render();renderMaint();
+render();renderMaint();renderStarts();
 }
 </script>
 </body>
