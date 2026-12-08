@@ -428,6 +428,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <p class="muted small">For testing. Read-only requests (mode 01, 09, AT commands) are safe. Don't send commands you don't recognize.</p>
     </div>
   </div>
+  <div class="card" style="margin-top:12px" id="cmdCard">
+    <h2>Command list</h2>
+    <p class="muted small">Read-only commands you can send. Tap <b>Check which work on my truck</b> (engine running) and the app tries each one and marks it. Results are saved, so the ✓ marks stay. Tap <b>Send</b> on any row to run it; the answer shows in the console below and in the row. Commands that change or erase anything aren't in this list.</p>
+    <div class="row"><button id="cmdTest" class="pri">Check which work on my truck</button>
+      <label class="row" style="margin:0;gap:6px"><input type="checkbox" id="cmdOnly" style="width:22px;min-height:22px"> Show only ones that work</label>
+      <input id="cmdFind" placeholder="Search, e.g. ethanol" style="max-width:220px"><span id="cmdNote" class="muted small"></span></div>
+    <div style="overflow-x:auto;max-height:560px;overflow-y:auto"><table id="cmdTab"><thead><tr><th>Command</th><th>What it does</th><th>On your truck</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
   <div class="card" style="margin-top:12px"><h3>Adapter console</h3><pre id="con"></pre></div>
 </section>
 
@@ -1627,6 +1635,41 @@ $('btnHud').onclick=async()=>{$('hud').hidden=false;$('hudIn').classList.toggle(
 $('hudX').onclick=async()=>{$('hud').hidden=true;try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 $('hudMir').onclick=()=>{hudMir=!hudMir;store.set('hudMir',hudMir);$('hudIn').classList.toggle('mir',hudMir)};
 
+
+/* ---------- command list (Log & console) ---------- */
+const STD01={'01':'Check-engine light status and readiness','03':'Fuel system status (open/closed loop)','04':'Engine load','05':'Coolant temperature','06':'Short-term fuel trim, bank 1','07':'Long-term fuel trim, bank 1','08':'Short-term fuel trim, bank 2','09':'Long-term fuel trim, bank 2','0B':'Intake manifold pressure','0C':'Engine RPM','0D':'Vehicle speed','0E':'Ignition timing advance','0F':'Intake air temperature','10':'Mass air flow','11':'Throttle position','13':'Which O2 sensors are fitted','14':'O2 sensor voltage, bank 1 sensor 1','15':'O2 sensor voltage, bank 1 sensor 2','18':'O2 sensor voltage, bank 2 sensor 1','19':'O2 sensor voltage, bank 2 sensor 2','1C':'Which OBD standard the truck meets','1F':'Engine run time since start','21':'Distance driven with check-engine light on','24':'O2 sensor lambda, bank 1 sensor 1','28':'O2 sensor lambda, bank 2 sensor 1','2E':'Commanded EVAP purge','2F':'Fuel level','30':'Warm-ups since codes cleared','31':'Distance since codes cleared','33':'Barometric pressure','34':'Wideband O2 lambda and current, bank 1 sensor 1','38':'Wideband O2 lambda and current, bank 2 sensor 1','3C':'Catalyst temperature, bank 1 sensor 1','3D':'Catalyst temperature, bank 2 sensor 1','41':'Readiness for this drive cycle','42':'Control module (battery) voltage','43':'Absolute load','44':'Commanded air-fuel ratio','45':'Relative throttle position','46':'Outside air temperature','47':'Throttle position B','49':'Accelerator pedal position D','4A':'Accelerator pedal position E','4C':'Commanded throttle actuator','4D':'Time run with check-engine light on','4E':'Time since codes cleared','51':'Fuel type','52':'Ethanol percentage (flex fuel)','5C':'Engine oil temperature','5E':'Engine fuel rate','A6':'Odometer'};
+const CMDS=[
+ ...[['ATI','Adapter name and version'],['AT@1','Adapter description'],['ATRV','Battery voltage at the OBD port (works with engine off)'],['ATDP','Which protocol is in use'],['ATDPN','Protocol number'],['ATCS','CAN bus error counts'],['ATSH7DF','Reset header to "all engine modules" (use after Toyota requests)']].map(([c,d])=>({c,d,g:'Adapter'})),
+ ...Object.entries(STD01).map(([p,d])=>({c:'01'+p,d,g:'Live data (standard)'})),
+ {c:'03',d:'Stored trouble codes',g:'Codes and info'},{c:'07',d:'Pending trouble codes',g:'Codes and info'},{c:'0A',d:'Permanent trouble codes',g:'Codes and info'},
+ {c:'0902',d:'VIN',g:'Codes and info'},{c:'0904',d:'Engine software (calibration ID)',g:'Codes and info'},{c:'0906',d:'Software check number (CVN)',g:'Codes and info'},{c:'090A',d:'Module names',g:'Codes and info'},{c:'0600',d:'Which engine self-tests are supported (Mode 06)',g:'Codes and info'},
+ {c:'06A1',d:'Misfire counts, all cylinders',g:'Codes and info'},...[1,2,3,4,5,6,7,8].map(n=>({c:'06'+h2(0xA1+n),d:'Misfire counts, cylinder '+n,g:'Codes and info'})),
+ {c:'0621',d:'Catalytic converter test, bank 1',g:'Codes and info'},{c:'0622',d:'Catalytic converter test, bank 2',g:'Codes and info'},{c:'0671',d:'Secondary air injection test 1',g:'Codes and info'},{c:'0672',d:'Secondary air injection test 2',g:'Codes and info'}];
+function toyotaCmds(){const out=[],seen=new Set();const add=(h,c,d)=>{const k=h+':'+c;if(seen.has(k))return;seen.add(k);out.push({h,c,d,g:'Toyota'})};
+  for(const[k,p]of Object.entries(slots))if(p&&p.hdr&&p.cmd)add(p.hdr.toUpperCase(),p.cmd.toUpperCase(),'Pinned: '+SLOTS[k].n+(p.init?' (needs setup '+p.init+')':''));
+  for(const c of TT_CANDS)add(c.hdr,c.cmd,'Transmission temperature candidate: '+c.n);
+  if(wsCfg)add(wsCfg.hdr,wsCfg.cmd,'Wheel speeds (learned)');
+  for(const b of disc.blocks){const[h,c]=b.split(':');add(h,c,'Data block found by the 4WD finder scan')}
+  return out}
+var cmdOK=store.get('cmdOK',{}),cmdAns={};
+function cmdKey(x){return(x.h?x.h+':':'')+x.c}
+async function cmdRun(x){let r;if(x.h){r=await exclusive(async()=>{await rawSend('ATSH'+x.h);const a=await rawSend(x.c,3000);await rawSend('ATSH7DF');return a})}else r=await send(x.c,4000);
+  const t=(r||'').trim();let ok;
+  if(x.c.startsWith('AT'))ok=!!t&&!/\?|ERROR|TIMEOUT/.test(t);
+  else{const sid=parseInt(x.c.slice(0,2),16)+0x40;ok=!!pick(parse(t),sid)}
+  cmdOK[cmdKey(x)]=ok;cmdAns[cmdKey(x)]=t.split('\n').slice(0,3).join(' ').slice(0,90);return ok}
+function renderCmds(){const all=[...CMDS,...toyotaCmds()],only=$('cmdOnly').checked,q=$('cmdFind').value.trim().toLowerCase();let g0='';
+  const rows=all.filter(x=>(!only||cmdOK[cmdKey(x)])&&(!q||(x.c+' '+x.d+' '+(x.h||'')).toLowerCase().includes(q))).map(x=>{const k=cmdKey(x),st=cmdOK[k];
+    const head=x.g!==g0?`<tr><th colspan="4" style="padding-top:14px">${esc(x.g)}</th></tr>`:'';g0=x.g;
+    return head+`<tr><td class="code" style="white-space:nowrap">${x.h?'<span class="muted small">ATSH'+esc(x.h)+' then</span><br>':''}<b>${esc(x.c)}</b></td><td>${esc(x.d)}${cmdAns[k]?`<div class="muted small" style="font-family:monospace">${esc(cmdAns[k])}</div>`:''}</td>
+      <td>${st===true?'<span class="pill ok">✓ works</span>':st===false?'<span class="pill no">no answer</span>':'<span class="pill na">not tried</span>'}</td><td style="text-align:right"><button data-cmd="${esc(k)}">Send</button></td></tr>`}).join('');
+  $('cmdTab').tBodies[0].innerHTML=rows||'<tr><td colspan="4" class="muted">Nothing to show. Run the check first, or clear the search.</td></tr>'}
+$('cmdTab').onclick=async e=>{const k=e.target.dataset.cmd;if(!k)return;if(!elm.t)return($('cmdNote').textContent='Connect first.');
+  const x=[...CMDS,...toyotaCmds()].find(y=>cmdKey(y)===k);if(!x)return;e.target.disabled=true;await cmdRun(x);store.set('cmdOK',cmdOK);e.target.disabled=false;renderCmds()};
+$('cmdTest').onclick=async()=>{if(!elm.t)return($('cmdNote').textContent='Connect first, engine running.');const all=[...CMDS,...toyotaCmds()];let n=0,ok=0;$('cmdTest').disabled=true;
+  for(const x of all){n++;$('cmdNote').textContent=`Trying ${n} of ${all.length}: ${x.h?x.h+' ':''}${x.c}`;if(await cmdRun(x))ok++;if(n%10===0)renderCmds()}
+  store.set('cmdOK',cmdOK);$('cmdTest').disabled=false;$('cmdNote').textContent=`${ok} of ${all.length} commands work on your truck.`;$('cmdOnly').checked=true;renderCmds()};
+$('cmdOnly').onchange=renderCmds;$('cmdFind').oninput=renderCmds;
 /* ---------- settings & tabs ---------- */
 function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
 const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
@@ -1637,7 +1680,7 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(!navigator.bluetooth&&!navigator.serial)$('dashNote').textContent=isIOS?'On iPad, Safari can\'t talk to Bluetooth adapters. Open this same page in the free Bluefy browser from the App Store. Simulator mode works here.':'This browser can\'t talk to OBD adapters. Use Chrome or Edge on Windows or Android. Simulator mode works anywhere.';
 else if(!navigator.serial)$('via').querySelector('[value=serial]').disabled=true;
-render();renderMaint();renderStarts();renderHist();renderAcc();renderWs();renderM6();
+render();renderMaint();renderStarts();renderHist();renderAcc();renderWs();renderM6();renderCmds();
 }
 </script>
 </body>
