@@ -640,7 +640,7 @@ class BleT{
     }
     if(!this.rx) throw new Error('Connected, but this device has no serial-style Bluetooth service. Is it an OBD adapter?');
     const dec=new TextDecoder();
-    this.rx.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value)));
+    this.rx.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value,{stream:true})));
     await this.rx.startNotifications();
     this.name=this.dev.name||'BLE adapter';
   }
@@ -694,6 +694,10 @@ class SimT{
     if(c==='04')return this.frame('7E8',[0x44]);
     if(c==='0904'){const id=[...'30CN6001'].map(x=>x.charCodeAt(0));while(id.length<16)id.push(0);return this.frame('7E8',[0x49,0x04,0x01,...id])}
     if(c==='0902'){const vin='5TFDY5F1XJX000000';return this.frame('7E8',[0x49,0x02,0x01,...[...vin].map(x=>x.charCodeAt(0))])}
+    if((this.hdr==='7E0'||this.hdr==='7E1')&&c==='2182'){ // trans pan (A-B) and converter (C-D) temps, inverse of the app's 21 82 formula
+      const panF=C2F(s.trans),tcF=C2F(s.trans+8);
+      const rawPan=Math.round(((panF*10)+400)/0.07),rawTc=Math.round(((tcF*10)+400)/0.07);
+      return this.frame(this.hdr==='7E1'?'7E9':'7E8',[0x61,0x82,(rawPan>>8)&255,rawPan&255,(rawTc>>8)&255,rawTc&255,0x04,0x01])}
     if(this.hdr==='7B0'&&c==='2101'){const w=f=>Math.max(0,Math.round(s.kph*f+(Math.random()-.5)));return this.frame('7B8',[0x61,0x01,w(1),w(1),w(1.01),w(0.99),0x12,0x34])}
     if(this.hdr==='7B0'&&c==='2107'){const sb=x=>{const v=Math.round(x);return v<0?256+v:v};const pr=(window.__simPitch||0)*Math.PI/180,rr=(window.__simRoll||0)*Math.PI/180;
       return this.frame('7B8',[0x61,0x07,sb(Math.sin(pr)*120+(Math.random()-.5)*2),sb(Math.sin(rr)*120+(Math.random()-.5)*2),Math.floor(Math.random()*256)])}
