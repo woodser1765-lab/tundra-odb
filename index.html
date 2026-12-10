@@ -110,6 +110,20 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <section id="v-dash" class="view act">
   <div id="envWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
   <div id="alerts" class="alerts"></div>
+  <div class="row" style="margin:0 0 12px"><button id="atfBtn">ATF level check</button></div>
+  <div id="atfCard" class="card" style="display:none;margin-bottom:12px">
+    <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">ATF level check</h2><button id="atfOff">Close</button></div>
+    <div id="atfStat" style="margin:10px 0"></div>
+    <div class="row small">Check window <input id="atfMin" type="number" inputmode="numeric" style="width:76px;padding:6px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)"> to <input id="atfMax" type="number" inputmode="numeric" style="width:76px;padding:6px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)"> <span id="atfU"></span></div>
+    <ol class="small muted" style="margin:6px 0 0 18px;padding:0">
+      <li>Park the truck on level ground. Engine idling in Park; A/C, radio and lights off.</li>
+      <li>Wait for <b>IN RANGE</b>. The phone will speak and vibrate.</li>
+      <li>Remove the overflow plug on the bottom of the pan. Let it trickle until it slows to drips.</li>
+      <li>Nothing comes out? Add ATF WS through the refill hole until it trickles from the overflow.</li>
+      <li>Reinstall the overflow plug with a new gasket before it goes over the window.</li>
+    </ol>
+    <p class="small muted" style="margin:8px 0 0">Default window 99–111°F (37–44°C) is Toyota's AB60F spec from T-SB-0129-08 (2008+ Tundra 5.7). Confirm in your 2018 repair manual; you can change it above. Uses the transmission pan temp reading.</p>
+  </div>
   <div class="dash">
     <div class="col">
       <div class="card gauge"><svg id="gRpm" viewBox="0 0 300 190" role="img" aria-label="Engine RPM"></svg></div>
@@ -858,7 +872,7 @@ function tick(dt){
   if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);gphNow=gph;mpgNow=kph>2?(kph*KM2MI)/gph:0}else{mpgNow=null;gphNow=lph!=null?0:null}
   if(kph<1&&live['0C']){hist.rpmIdle.push(live['0C']);if(hist.rpmIdle.length>120)hist.rpmIdle.shift()}
   if(live['05']!=null)hist.cool.push([trip.sec,live['05']]);if(hist.cool.length>600)hist.cool.shift();
-  alertsTick(dt);startTick();extraTick(dt);
+  alertsTick(dt);startTick();extraTick(dt);atfTick();
   if(logging)logRow();
   if(Date.now()-saveT>10000){saveT=Date.now();saveTrip()}}
 function saveTrip(){store.set('trip',trip);if(odo)store.set('odo',odo)}
@@ -1365,6 +1379,29 @@ $('alHardTest').onclick=async()=>{audioUnlock();if(al.hardMode==='voice'){try{sp
 const ast={voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0};
 function us(){return cfg.units==='us'}
 function tempTxt(c){return Math.round(us()?C2F(c):c)+(us()?' degrees':' degrees C')}
+/* ATF level-check helper. Window stored in °F. */
+const atf={on:false,state:null};if(cfg.atfMin==null)cfg.atfMin=99;if(cfg.atfMax==null)cfg.atfMax=111;
+function atfToDisp(f){return us()?Math.round(f):Math.round((f-32)*5/9)}
+function atfFromDisp(v){return us()?v:v*9/5+32}
+function atfSay(t){try{if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}clog('🔊 '+t)}
+function atfOpen(){audioUnlock();atf.on=true;atf.state=null;$('atfMin').value=atfToDisp(cfg.atfMin);$('atfMax').value=atfToDisp(cfg.atfMax);$('atfU').textContent=us()?'°F':'°C';$('atfCard').style.display='';atfTick();$('atfCard').scrollIntoView({behavior:'smooth',block:'start'})}
+function atfSave(){const a=+$('atfMin').value,b=+$('atfMax').value;if(isFinite(a)&&isFinite(b)&&b>a){cfg.atfMin=atfFromDisp(a);cfg.atfMax=atfFromDisp(b);store.set('cfg',cfg);atf.state=null;atfTick()}}
+$('atfBtn').onclick=atfOpen;$('atfOff').onclick=()=>{atf.on=false;$('atfCard').style.display='none'};
+$('atfMin').onchange=atfSave;$('atfMax').onchange=atfSave;
+function atfTick(){
+  if(!atf.on)return;
+  const U=us()?'°F':'°C',fresh=live.TT!=null&&Date.now()-(liveT.TT||0)<20000,f=fresh?C2F(live.TT):null;
+  let st,head,sub,color;
+  if(!slots.TT){st='setup';head='No transmission temp set up';sub='Open the Toyota PIDs tab and find your transmission temperature first.';color='var(--warn)'}
+  else if(!fresh){st='wait';head='Waiting for transmission temp…';sub='Make sure the app is connected and the engine is running.';color='var(--dim)'}
+  else if(f<cfg.atfMin){st='cold';head='WARMING UP';sub=`Keep idling in Park. ${Math.round(us()?cfg.atfMin-f:(cfg.atfMin-f)*5/9)}${U} to go.`;color='var(--live2)'}
+  else if(f<=cfg.atfMax){st='ok';head='IN RANGE: check the level now';sub='Pull the overflow plug and let it trickle.';color='var(--ok)'}
+  else{st='hot';head='TOO HOT';sub=`Shut the engine off and let it cool below ${atfToDisp(cfg.atfMax)}${U}, then try again.`;color='var(--bad)'}
+  $('atfStat').innerHTML=`<div class="big" style="color:${color}">${f==null?'—':atfToDisp(f)}<span class="u" style="font-size:.4em">${U}</span></div><div style="font-weight:800;font-size:1.2em;color:${color}">${head}</div><div class="small muted">${sub}</div>`;
+  if(st!==atf.state){const prev=atf.state;atf.state=st;
+    if(st==='ok')atfSay('Transmission fluid is in range. Check the level now.');
+    else if(st==='hot'&&prev)atfSay('Transmission fluid is too hot for the level check. Shut the engine off and let it cool.');
+    else if(st==='cold'&&prev==='ok')atfSay('Transmission fluid dropped below range.')}}
 function alertsTick(dt){
   if(live['05']!=null&&C2F(live['05'])>=cfg.cool)speak('cool',`Coolant ${tempTxt(live['05'])}. Pull over safely and let it cool.`);
   {const tm=Math.max(live.TT??-99,live.TT2??-99);if(tm>-99&&C2F(tm)>=cfg.trans)speak('trans',`Transmission ${tempTxt(tm)}. Ease off the load.`)}
