@@ -123,12 +123,21 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <ul class="small"><li>Live data, ethanol estimate, fuel trims</li><li>Toyota PIDs: transmission temp, tires, 4WD, tilt</li><li>ATF level check, Service tab, bulletins and recalls</li></ul>
       <button class="pri" data-pick="tundra">Use the Tundra</button></div>
     <div class="card" data-gv="mustang"><h2 style="margin:0">2021 Ford Mustang</h2><div class="muted small">2.3L EcoBoost · 10-speed automatic</div>
-      <ul class="small"><li>Opens the Mustang version of the app</li><li>Ford PIDs, boost and live data</li><li>Its own settings and logs</li></ul>
+      <ul class="small"><li>Convertible view, boost gauge, G-meter</li><li>Ford PIDs: trans temp, oil temp, tires, knock</li><li>Service tab and tracker schedule</li></ul>
       <button class="pri" data-pick="mustang">Use the Mustang</button></div>
-    <div class="card" data-gv="atv"><h2 style="margin:0">2021 CFMOTO CForce 500</h2><div class="muted small">16-pin diagnostic plug under the seat (UAES MSE 6.0 ECU)</div>
-      <ul class="small"><li>ATV probe: finds what the ECU will answer</li><li>Standard live data and codes, if the ECU supports them</li><li>Incline from the phone's own sensors, trip and maintenance</li></ul>
+    <div class="card" data-gv="atv"><h2 style="margin:0">2021 CFMOTO CForce 500 (Quad)</h2><div class="muted small">16-pin diagnostic plug under the seat (UAES MSE 6.0 ECU)</div>
+      <ul class="small"><li>ATV probe: finds what the ECU will answer</li><li>Standard live data and codes, if the ECU supports them</li><li>Hours + miles maintenance from your tracker, Service tab</li></ul>
       <p class="small" style="margin:0"><b>Before plugging in:</b> check for about 12 V between pin 16 and pin 4 or 5. CFMOTO uses its own adapter for this port.</p>
       <button class="pri" data-pick="atv">Use the CForce</button></div>
+    <div class="card" data-gv="civic"><h2 style="margin:0">2020 Honda Civic</h2><div class="muted small">1.5L turbo · CVT</div>
+      <ul class="small"><li>Live data, fuel economy, codes, readiness</li><li>Maintenance Minder schedule from your tracker</li><li>Service tab: Honda specs and fluids</li></ul>
+      <button class="pri" data-pick="civic">Use the Civic</button></div>
+    <div class="card" data-gv="is350"><h2 style="margin:0">2024 Lexus IS 350</h2><div class="muted small">3.5L V6 (2GR-FKS)</div>
+      <ul class="small"><li>Live data, fuel economy, codes, readiness</li><li>Lexus schedule from your tracker</li><li>Service tab: Lexus specs and fluids</li></ul>
+      <button class="pri" data-pick="is350">Use the IS 350</button></div>
+    <div class="card" data-gv="zeroturn"><h2 style="margin:0">Cub Cadet zero turn</h2><div class="muted small">Ultima Z2 54P · Kawasaki 726cc · no OBD port</div>
+      <ul class="small"><li>Hour-meter maintenance schedule from your tracker</li><li>Service tab: oil, filters, greasing</li><li>No live data (no engine computer to read)</li></ul>
+      <button class="pri" data-pick="zeroturn">Use the zero turn</button></div>
     <div class="card" data-gv="obd"><h2 style="margin:0">Other car or truck</h2><div class="muted small">Any standard OBD-II vehicle (1996 and newer in the U.S.)</div>
       <ul class="small"><li>Standard live data, fuel economy, codes, readiness</li><li>Probe for extra modules</li><li>No Toyota-only screens</li></ul>
       <button class="pri" data-pick="obd">Use another vehicle</button></div>
@@ -338,7 +347,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </section>
 
 <section id="v-trip" class="view">
-  <div class="grid g2">
+  <div class="grid g2" id="tripGrid">
     <div class="card">
       <h2>This trip</h2>
       <div class="tiles" id="tripTiles"></div>
@@ -354,7 +363,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
   <div class="card" style="margin-top:12px">
     <h2>Maintenance</h2>
-    <p class="muted small">Enter the intervals from your owner's manual or maintenance guide (or your own). "Last done" uses the estimated odometer.</p>
+    <p class="muted small">Your schedule from the Garage Maintenance Tracker, with each service's spec and source. Tap <b>Done today</b> after a service (it uses the odometer/hour meter here), or type the last-done values. A yellow triangle means the service is overdue and you haven't bought the parts.</p>
+    <div class="row"><button id="btnTrk" class="pri">Load schedule from Garage tracker</button><a href="https://claude.ai/artifact/8NK4F8Lj8ihAtHUGnncfGo" target="_blank" rel="noopener"><button>Open Garage tracker</button></a></div>
+    <div class="row" id="hrRow"><span>Hour meter: <b id="hrVal">not set</b></span><input id="hrIn" type="number" step="0.1" inputmode="decimal" placeholder="Hour-meter reading" style="max-width:200px"><button id="btnHr">Set</button></div>
+    <p class="small" id="mPartsNote" style="margin:4px 0"></p>
     <div style="overflow-x:auto"><table id="mtab"><thead><tr><th>Item</th><th class="num">Every (mi)</th><th class="num">Every (months)</th><th>Last done (mi / date)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row"><input id="mNew" placeholder="Add item, e.g. Differential fluid" style="max-width:320px"><button id="btnMAdd">Add</button></div>
     <div class="row" data-veh="tundra"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
@@ -408,7 +420,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </section>
 
 <section id="v-svc" class="view">
-  <div class="card">
+  <div id="svcGen" data-veh="civic is350 atv zeroturn obd"></div>
+  <div class="card" data-veh="tundra">
     <h2>Your truck</h2>
     <table><tbody>
       <tr><th>VIN</th><td>5TFAW5F10JX763449</td></tr>
@@ -420,7 +433,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div class="row"><a href="https://www.toyota.com/recall" target="_blank" rel="noopener"><button>Toyota recall lookup</button></a><a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener"><button>NHTSA recall lookup</button></a><button id="svcToMaint">Maintenance schedule</button></div>
   </div>
 
-  <div class="card" style="margin-top:12px">
+  <div class="card" data-veh="tundra" style="margin-top:12px">
     <h2>Fluids, capacities and specs</h2>
     <p class="muted small">From the 2018 Tundra Owner's Manual, Specifications chapter (5.7L 3UR-FE / 3UR-FBE). Capacities are Toyota's "reference" amounts: fill close, then check the level.</p>
     <div style="overflow-x:auto"><table><tbody>
@@ -440,7 +453,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </tbody></table></div>
   </div>
 
-  <div class="card" style="margin-top:12px">
+  <div class="card" data-veh="tundra" style="margin-top:12px">
     <h2>Procedures</h2>
     <details><summary><b>ATF level check (overflow method)</b></summary>
       <ol class="small">
@@ -471,7 +484,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </details>
   </div>
 
-  <div class="card" style="margin-top:12px">
+  <div class="card" data-veh="tundra" style="margin-top:12px">
     <h2>Key Toyota bulletins and programs for your truck</h2>
     <div class="tile" style="margin:6px 0"><div class="k">T-SB-0166-19 · Flex-fuel extended crank / P0171, P0172, P0174, P0175, P1604</div>
       <div class="small">Applies to 2009–2019 Tundra flex-fuel. If fuel trims are −10% or lower and/or the ethanol estimate is 15%+ on E0–E10, Toyota reflashes the ECM, <b>replaces the fuel pump assembly</b>, resets the learned values and adds 3 gal of fuel (2.2 hr labor). Covered under the Federal Emission Warranty for 8 years/80,000 miles. Your truck is past 80,000 miles.</div>
@@ -487,7 +500,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p class="small"><b>Recalls on file for the 2018 Tundra CrewMax 4WD (NHTSA):</b> 21E-103 steering · 21V-920 steering · 21V-688 exterior lighting/electrical · 20V-410 exterior lighting/electrical · 20V-012 fuel system (fuel pump) · 18V-711 equipment · 18V-685 electrical/air bags · 18V-122 stability control · 17V-831 equipment. Not every one applies to every truck. For full details, tap <b>Check recalls</b> on the Manual tab.</p>
   </div>
 
-  <div class="card" style="margin-top:12px">
+  <div class="card" data-veh="tundra" style="margin-top:12px">
     <h2>All Toyota service bulletins (NHTSA)</h2>
     <p class="muted small">NHTSA lists over 200 Toyota technical bulletins and communications for the 2018 Tundra CrewMax 4WD. This loads the current list from NHTSA and saves it on this device.</p>
     <div class="row"><button id="tsbLoad" class="pri">Load bulletins</button><input id="tsbQ" placeholder="Search (e.g. fuel, ATF, P0171)" style="flex:1;min-width:160px"><select id="tsbComp"><option value="">All systems</option></select></div>
@@ -649,10 +662,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- vehicle profiles: each vehicle has its own saved data and only the screens that work on it ---------- */
 const VEHICLES={
-  tundra:{name:'2018 Tundra',title:'Tundra',noun:'truck',tabs:null,tilesHide:[],
+  tundra:{name:'2018 Tundra',title:'Tundra',noun:'truck',tabs:null,tilesHide:[],tid:'tundra',vin:/^5T/,
     maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]},
-  atv:{name:'CForce 500',title:'CForce',noun:'ATV',tabs:['dash','diag','trip','lab','log','set'],lab:'ATV probe',tilesHide:['TT','TT2','GEAR','MPG'],
+  civic:{name:'2020 Civic',title:'Civic',noun:'car',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'civic',vin:/^(1HG|2HG|19X|SHH)/},
+  is350:{name:'2024 IS350',title:'IS350',noun:'car',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'is350',vin:/^JTH/},
+  atv:{name:'CForce 500',title:'CForce',noun:'ATV',tabs:['dash','diag','trip','man','svc','lab','log','set'],lab:'ATV probe',tilesHide:['TT','TT2','GEAR','MPG'],tid:'quad',hours:true,
     maint:[{n:'Engine oil & filter'},{n:'Air filter'},{n:'Spark plug'},{n:'Coolant'},{n:'Front differential oil'},{n:'Rear gear case oil'},{n:'CVT belt inspection'},{n:'Brake fluid'},{n:'Valve clearance'},{n:'Grease fittings'}]},
+  zeroturn:{name:'Zero turn',title:'Zero turn',noun:'mower',tabs:['trip','svc','man'],tilesHide:[],tid:'zeroturn',hours:true,noMiles:true,noObd:true},
   obd:{name:'Other vehicle',title:'Vehicle',noun:'vehicle',tabs:['dash','diag','eco','trip','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],
     maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Spark plugs'}]}};
 const VEH_SET=(()=>{try{return localStorage.getItem('tobd.vehicle')}catch(e){return null}})();
@@ -1188,21 +1204,186 @@ $('btnCsv').onclick=async()=>{try{await saveFile('tundra-log-'+new Date().toLoca
 $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('logN').textContent='Copied '+rows.length+' rows'}catch(e){$('logN').textContent='Copy blocked by browser; use Save CSV'}};
 $('btnRaw').onclick=async()=>{const c=$('rawIn').value.trim().toUpperCase();if(!c||!elm.t)return;if(/^(04|14|2E|31|3B|10|11|27)/.test(c.replace(/\s/g,''))&&!await ask('Send '+c+'?','This is not a read-only request. It can clear data or change module state.'))return;await send(c.replace(/\s/g,''),5000)};
 
-/* ---------- maintenance ---------- */
-let maint=store.get('maint',VP.maint.map(x=>({...x})));
+const GV=VP.tid||VK,G_MI=!VP.noMiles,G_HR=!!VP.hours,G_DEFAULT=VP.maint||[];
+/* ---------- maintenance: schedule from the Garage Maintenance Tracker ---------- */
+const TRACKER_URL='https://claude.ai/artifact/8NK4F8Lj8ihAtHUGnncfGo';
+const TRK_AT='Dec 10, 2026';
+/* Copy of the tracker's schedule (intervals, specs, sources). mi = miles, hr = engine hours, mo = months. */
+const TRK={
+ tundra:[
+  {id:'tundra-oil',n:'Oil & filter change',mi:10000,mo:12,note:'Toyota: 10k mi/12 mo on 0W-20 synthetic; 5k/6 mo for severe use',spec:'0W-20 synthetic; WIX 57041 (AMSOIL fitment)'},
+  {id:'tundra-rot',n:'Tire rotation',mi:5000,mo:6,note:'Toyota Warranty & Maintenance Guide'},
+  {id:'tundra-cabin',n:'Cabin air filter',mi:30000,mo:36,note:'Toyota Warranty & Maintenance Guide'},
+  {id:'tundra-air',n:'Engine air filter',mi:30000,mo:36,note:'Toyota Warranty & Maintenance Guide'},
+  {id:'tundra-plugs',n:'Spark plugs',mi:120000,mo:144,note:'Toyota Warranty & Maintenance Guide',spec:'DENSO SK20HR11, gap 0.043 in'},
+  {id:'tundra-cool',n:'Coolant',mi:100000,mo:120,note:'Toyota: first at 100k/10 yr, then every 50k/5 yr. Edit the interval after the first change.',spec:'Toyota Super Long Life Coolant'},
+  {id:'tundra-fdiff',n:'Front diff fluid (towing/heavy loads)',mi:15000,mo:18,note:'Toyota requires only if towing, car-top carrier or heavy loads',spec:'LT 75W-85 GL-5, 2.2 qt'},
+  {id:'tundra-rdiff',n:'Rear diff fluid (towing/heavy loads)',mi:30000,mo:36,note:'Toyota requires only if towing or heavy loads',spec:'LT 75W-85 GL-5, 3.8 qt'},
+  {id:'tundra-xfer',n:'Transfer case fluid (towing/dusty)',mi:30000,mo:36,note:'Toyota requires only if towing or dirt/dusty roads',spec:'Transfer Gear Oil LF 75W, 1.6 qt'},
+  {id:'tundra-atf',n:'Transmission fluid (towing/heavy loads)',mi:60000,mo:72,note:'Toyota requires only if towing or heavy loads',spec:'Toyota ATF WS. AMSOIL lists Signature Series Fuel-Efficient ATF'}],
+ mustang:[
+  {id:'mustang-oil',n:'Oil & filter change',mi:10000,mo:12,note:'Ford: per oil-life monitor, never over 1 yr/10k mi',spec:'AMSOIL lists SS 5W-50 + EA15K51, 6 qt'},
+  {id:'mustang-rot',n:'Tire rotation',mi:10000,mo:12,note:'Ford: at every oil change'},
+  {id:'mustang-cabin',n:'Cabin air filter',mi:20000,note:'2021 Mustang Owner\'s Manual'},
+  {id:'mustang-air',n:'Engine air filter',mi:30000,note:'2021 Mustang Owner\'s Manual'},
+  {id:'mustang-brake',n:'Brake fluid',mo:36,note:'2021 Mustang Owner\'s Manual: every 3 years'},
+  {id:'mustang-plugs',n:'Spark plugs',mi:100000,note:'2021 Mustang Owner\'s Manual'},
+  {id:'mustang-belt',n:'Accessory drive belt',mi:150000,note:'Ford: inspect at 100k, replace at 150k'},
+  {id:'mustang-atf',n:'Transmission fluid & filter',mi:150000,note:'2021 Mustang Owner\'s Manual',spec:'Motorcraft MERCON ULV (10R80)'},
+  {id:'mustang-cool',n:'Coolant',mi:200000,mo:120,note:'Ford: first at 10 yr/200k, then 5 yr/100k'}],
+ civic:[
+  {id:'civic-oil',n:'Oil & filter change',mo:12,note:'Change when the Maintenance Minder shows A or B; Honda says at least once a year',spec:'0W-20; WIX 57356 (AMSOIL fitment), 3.7 qt'},
+  {id:'civic-rot',n:'Tire rotation',note:'Maintenance Minder sub-item 1'},
+  {id:'civic-air',n:'Engine air filter',note:'Maintenance Minder sub-item 2'},
+  {id:'civic-cabin',n:'Cabin (dust & pollen) filter',note:'Maintenance Minder sub-item 2'},
+  {id:'civic-cvt',n:'CVT fluid',note:'Maintenance Minder sub-item 3',spec:'Honda HCF-2 only'},
+  {id:'civic-plugs',n:'Spark plugs',note:'Maintenance Minder sub-item 4'},
+  {id:'civic-cool',n:'Coolant',note:'Maintenance Minder sub-item 5',spec:'Honda Long-Life Type 2'},
+  {id:'civic-brake',n:'Brake fluid',mo:36,note:'Honda: every 3 years regardless of the Minder',spec:'DOT 3'}],
+ is350:[
+  {id:'is350-oil',n:'Oil & filter change',mi:10000,mo:12,note:'2024 Lexus IS Warranty & Services Guide',spec:'0W-20; WIX 57047 or 57173 (AMSOIL fitment), ~6 qt RWD / 6.8 AWD'},
+  {id:'is350-rot',n:'Tire rotation',mi:5000,mo:6,note:'2024 Lexus IS Warranty & Services Guide'},
+  {id:'is350-cabin',n:'Cabin air filter',mi:10000,mo:12,note:'2024 Lexus IS Warranty & Services Guide'},
+  {id:'is350-air',n:'Engine air filter',mi:30000,mo:36,note:'2024 Lexus IS Warranty & Services Guide'},
+  {id:'is350-brake',n:'Brake fluid',mi:30000,mo:36,note:'2024 Lexus IS Warranty & Services Guide'},
+  {id:'is350-plugs',n:'Spark plugs',mi:60000,mo:72,note:'2024 Lexus IS Warranty & Services Guide',spec:'DENSO FK20HBR8, gap 0.031 in'},
+  {id:'is350-cool',n:'Coolant',mi:100000,mo:120,note:'Lexus: first at 100k mi / 120 mo, then every 50k mi / 60 mo. Edit the interval after the first change.'},
+  {id:'is350-diff',n:'Diff fluid (towing/heavy loads)',mi:15000,mo:18,note:'Lexus requires only if towing, car-top carrier or heavy loads'}],
+ quad:[
+  {id:'quad-oil',n:'Engine oil, filter & strainer',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'10W-40 ATV/UTV (AMSOIL fitment)'},
+  {id:'quad-fgear',n:'Front gear case oil',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'AMSOIL lists Severe Gear 75W-90, 0.3 qt'},
+  {id:'quad-rgear',n:'Rear gear case oil',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'AMSOIL lists Severe Gear 75W-90, 0.26 qt'},
+  {id:'quad-plug',n:'Spark plug (inspect/replace)',mi:2000,hr:100,mo:24,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 24 mo / 2,000 mi',spec:'NGK DCPR8E, gap 0.8–0.9 mm'},
+  {id:'quad-coolant',n:'Coolant (change)',mi:4000,hr:200,mo:24,note:'CFMOTO: 200 hrs / 24 mo / 4,000 mi',spec:'AMSOIL lists Powersports Antifreeze, 2.01 qt'},
+  {id:'quad-cooltest',n:'Test coolant strength',mi:500,hr:50,mo:6,note:'CFMOTO: 50 hrs / 6 mo / 500 mi'},
+  {id:'quad-air',n:'Air filter (inspect)',mi:500,hr:50,note:'CFMOTO: 50 hrs / 500 mi; more often in dust'},
+  {id:'quad-belt',n:'CVT drive belt (inspect)',mi:1000,hr:50,mo:12,note:'CFMOTO: 50 hrs / 12 mo; newer manual lists 100 hrs / 1,000 mi. Using the stricter of each.'},
+  {id:'quad-brake',n:'Brake fluid',mi:1000,hr:200,mo:24,note:'CFMOTO: inspect at 200 hrs / 1,000 mi; change every 2 years',spec:'DOT 3 or DOT 4'},
+  {id:'quad-valve',n:'Valve clearance (inspect)',mi:2000,hr:100,note:'CFMOTO: 100 hrs / 2,000 mi; dealer service'}],
+ zeroturn:[
+  {id:'zt-oil',n:'Oil & filter change',hr:50,mo:12,note:'Cub Cadet: every 50 hrs. Kawasaki: oil 100 hrs or yearly, filter 200 hrs; first change at 8 hrs',spec:'AMSOIL 10W-30 Small Engine; ~2.2 qt w/ filter'},
+  {id:'zt-air',n:'Air filter element (replace)',hr:100,mo:12,note:'Cub Cadet: 100 hrs. Kawasaki: replace paper element 200 hrs or yearly'},
+  {id:'zt-pre',n:'Clean & re-oil pre-cleaner',hr:25,note:'Cub Cadet zero-turn schedule'},
+  {id:'zt-fuel',n:'Fuel filter',hr:100,note:'Cub Cadet zero-turn schedule'},
+  {id:'zt-plug',n:'Spark plugs (check & gap)',hr:100,mo:12,note:'Cub Cadet: every 100 hrs and before storage; Kawasaki: clean & re-gap every 100 hrs'},
+  {id:'zt-fins',n:'Clean engine cooling fins',hr:25,note:'Cub Cadet zero-turn schedule'},
+  {id:'zt-grease',n:'Grease front pivot & caster axles',hr:10,note:'Cub Cadet zero-turn schedule'},
+  {id:'zt-deck',n:'Grease deck wheels',hr:50,note:'Cub Cadet zero-turn schedule'},
+  {id:'zt-batt',n:'Clean battery terminals',hr:10,note:'Cub Cadet zero-turn schedule'}]};
+/* Unused AMSOIL purchases in the tracker on that date ('' = not assigned to a vehicle) */
+const TRK_PARTS={
+ tundra:['Signature Series Fuel-Efficient Synthetic ATF','OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57041'],
+ civic:['OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57356','Synthetic CVT Fluid'],
+ is350:['OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57047','WIX Oil Filter 57173'],
+ mustang:['Signature Series 5W-50 Synthetic Motor Oil','AMSOIL Oil Filter EA15K51'],
+ quad:['SEVERE GEAR 75W-90','10W-40 Synthetic ATV/UTV Motor Oil'],
+ zeroturn:['10W-30 Synthetic Small Engine Oil'],
+ '':['Passenger Car & Light Truck Antifreeze & Coolant','SEVERE GEAR 75W-90','OE 0W-20 Synthetic Motor Oil','DOT 3 and DOT 4 Synthetic Brake Fluid','WIX Oil Filter WL10090']};
+/* which product a service uses; inspections, cleaning, greasing and rotations use none (same rules as the tracker) */
+const PARTMAP=[[/inspect|test |check|clean|grease|rotat|torque/i,null],[/diff|gear case|differential|axle fluid/i,/gear|differential/i],[/transfer case/i,/transfer case|gear/i],
+ [/transmission|\batf\b/i,/\batf\b|transmission/i],[/cvt fluid/i,/cvt/i],[/brake fluid/i,/brake fluid/i],[/coolant/i,/antifreeze|coolant/i],
+ [/oil/i,/motor oil|engine oil|oil filter|small engine oil/i],[/air filter|cabin|pollen/i,/air filter|cabin/i],[/spark plug/i,/spark plug/i],[/fuel filter/i,/fuel filter/i],[/belt/i,/belt/i]];
+function partRx(n){for(const[a,b]of PARTMAP)if(a.test(n||''))return b;return null}
+function snapHave(n){const rx=partRx(n);return!!rx&&[...(TRK_PARTS[GV]||[]),...TRK_PARTS['']].some(p=>rx.test(p))}
+const haveOf=m=>m.have??snapHave(m.n);
+/* match an older list item to a tracker item by what the service is */
+const KEYS=[['oil',/oil (&|and) filter|oil change|engine oil/i],['rot',/rotat/i],['cabin',/cabin/i],['air',/engine air|air filter/i],['plug',/spark plug/i],['cool',/^(engine )?coolant/i],['brake',/brake fluid/i],['fdiff',/front diff/i],['rdiff',/rear diff|rear axle/i],['xfer',/transfer case/i],['atf',/transmission fluid|\batf\b/i]];
+const keyOf=n=>(KEYS.find(k=>k[1].test(n||''))||[])[0];
+const trkList=()=>(TRK[GV]||[]).map(t=>({tid:t.id,n:t.n,mi:t.mi??null,hr:t.hr??null,mo:t.mo??null,note:t.note||'',spec:t.spec||'',have:snapHave(t.n)}));
+const TRI='<svg class="tri" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Overdue, parts not purchased" style="vertical-align:-3px;margin-right:4px"><title>Overdue and no parts purchased</title><path d="M12 2.5 23 21.5H1z" fill="#f5c400" stroke="#7a5f00" stroke-width="1.2" stroke-linejoin="round"/><rect x="10.9" y="8.5" width="2.2" height="7" rx="1" fill="#1a1a1a"/><circle cx="12" cy="18.2" r="1.3" fill="#1a1a1a"/></svg>';
+let maint=store.get('maint',null)||(TRK[GV]?trkList():G_DEFAULT.map(x=>({...x})));
+let hrs=store.get('hours',null);
 function odoMi(){return odo?(odo.km*KM2MI):null}
-function renderMaint(){const o=odoMi();
-  $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{let st='<span class="pill na">set interval</span>';
-    if((m.mi||m.mo)&&(m.lastMi!=null||m.lastD)){let due=[];if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);due.push(left<=0?`<span class="pill no">Due ${Math.round(-left)} mi ago</span>`:`${Math.round(left).toLocaleString()} mi left`)}
-      if(m.mo&&m.lastD){const left=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);due.push(left<=0?`<span class="pill no">Due ${-left} days ago</span>`:`${left} days left`)}st=due.join('<br>')||st}
-    return`<tr><td>${esc(m.n)}${m.note?`<div class="muted small">${esc(m.note)}</div>`:''}</td><td class="num"><input data-i="${i}" data-k="mi" type="number" value="${m.mi??''}" style="width:100px"></td><td class="num"><input data-i="${i}" data-k="mo" type="number" value="${m.mo??''}" style="width:80px"></td>
-    <td><input data-i="${i}" data-k="lastMi" type="number" placeholder="mi" value="${m.lastMi!=null?Math.round(m.lastMi):''}" style="width:110px"> <input data-i="${i}" data-k="lastD" type="date" value="${esc(m.lastD||'')}" style="width:150px"></td><td>${st}</td><td style="white-space:nowrap"><button data-done="${i}">Done today</button> <button data-del="${i}" aria-label="Remove">✕</button></td></tr>`}).join('')}
+const ymd=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function maintState(m){const o=odoMi(),out=[];let over=false;
+  if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${Math.round(-left).toLocaleString()} mi ago</span>`:`${Math.round(left).toLocaleString()} mi left`)}
+  if(m.hr&&m.lastHr!=null&&hrs!=null){const left=m.hr-(hrs-m.lastHr);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${+(-left).toFixed(1)} hr ago</span>`:`${+left.toFixed(1)} hr left`)}
+  if(m.mo&&m.lastD){const left=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${-left} days ago</span>`:`${left} days left`)}
+  const parts=!!partRx(m.n),need=over&&parts&&!haveOf(m);
+  return{over,need,parts,html:out.join('<br>')||`<span class="pill na">${m.mi||m.hr||m.mo?'enter last done':'dash reminder'}</span>`}}
+function renderMaint(){
+  $('mtab').tHead.innerHTML=`<tr><th>Item</th>${G_MI?'<th class="num">Every (mi)</th>':''}${G_HR?'<th class="num">Every (hr)</th>':''}<th class="num">Every (months)</th><th>Last done (${[G_MI&&'mi',G_HR&&'hr','date'].filter(Boolean).join(' / ')})</th><th>Status</th><th>Parts</th><th></th></tr>`;
+  let needN=0;
+  $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{const s=maintState(m);if(s.need)needN++;
+    return`<tr${s.need?' style="background:rgba(245,196,0,.10)"':''}><td>${s.need?TRI:''}${esc(m.n)}${m.spec?`<div class="muted small">Spec: ${esc(m.spec)}</div>`:''}${m.note?`<div class="muted small">${esc(m.note)}</div>`:''}</td>`+
+    (G_MI?`<td class="num"><input data-i="${i}" data-k="mi" type="number" value="${m.mi??''}" style="width:100px"></td>`:'')+
+    (G_HR?`<td class="num"><input data-i="${i}" data-k="hr" type="number" value="${m.hr??''}" style="width:80px"></td>`:'')+
+    `<td class="num"><input data-i="${i}" data-k="mo" type="number" value="${m.mo??''}" style="width:80px"></td><td>`+
+    (G_MI?`<input data-i="${i}" data-k="lastMi" type="number" placeholder="mi" value="${m.lastMi!=null?Math.round(m.lastMi):''}" style="width:110px"> `:'')+
+    (G_HR?`<input data-i="${i}" data-k="lastHr" type="number" step="0.1" placeholder="hr" value="${m.lastHr??''}" style="width:90px"> `:'')+
+    `<input data-i="${i}" data-k="lastD" type="date" value="${esc(m.lastD||'')}" style="width:150px"></td><td>${s.html}${s.need?'<div class="small" style="color:#b08900;font-weight:700;margin-top:2px">Overdue, parts not bought</div>':''}</td>`+
+    `<td>${s.parts?`<label class="small" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer"><input type="checkbox" data-i="${i}" data-k="have" ${haveOf(m)?'checked':''} style="width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none"> On hand</label>`:'<span class="muted small">none needed</span>'}</td>`+
+    `<td style="white-space:nowrap"><button data-done="${i}">Done today</button> <button data-del="${i}" aria-label="Remove">✕</button></td></tr>`}).join('');
+  $('mPartsNote').innerHTML=needN?`${TRI}<b>${needN} overdue service${needN>1?'s':''} with no parts bought.</b> Tick "On hand" if you have them.`:'';
+  if($('hrVal'))$('hrVal').textContent=hrs!=null?(+hrs).toLocaleString()+' hr':'not set'}
 $('mtab').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const m=maint[+t.dataset.i];
-  if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:(k==='lastMi'&&v===0?0:null)}store.set('maint',maint);renderMaint()});
+  if(k==='have')m.have=t.checked;else if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:((k==='lastMi'||k==='lastHr')&&v===0?0:null)}store.set('maint',maint);renderMaint()});
 $('mtab').addEventListener('click',async e=>{const t=e.target;
-  if(t.dataset.done){const m=maint[+t.dataset.done];if(odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
-    m.lastMi=odoMi();const d=new Date();m.lastD=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');store.set('maint',maint);renderMaint()}
+  if(t.dataset.done){const m=maint[+t.dataset.done];
+    if(G_MI&&!G_HR&&odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
+    if(G_HR&&hrs==null&&!await ask('No hour meter set','Enter the hour-meter reading on this tab first so hour tracking works. Save the date only?'))return;
+    if(G_MI)m.lastMi=odoMi();if(G_HR)m.lastHr=hrs;m.lastD=ymd();if(partRx(m.n))m.have=false;store.set('maint',maint);renderMaint()}
   if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint()}}});
+if($('btnHr'))$('btnHr').onclick=()=>{const v=parseFloat($('hrIn').value);if(!(v>=0))return;hrs=v;store.set('hours',hrs);$('hrIn').value='';renderMaint()};
+$('btnTrk').onclick=async()=>{if(!TRK[GV])return;
+  if(!await ask('Load schedule from Garage tracker?','Adds or updates the intervals, specs and notes from your Garage Maintenance Tracker (copied '+TRK_AT+'). Last-done mileage, hours and dates stay as they are. Items you added yourself are kept.'))return;
+  for(const t of trkList()){const k=keyOf(t.n),ex=maint.find(m=>m.tid===t.tid)||maint.find(m=>m.n.toLowerCase()===t.n.toLowerCase())||(k&&maint.filter(m=>!m.tid&&keyOf(m.n)===k).length===1?maint.find(m=>!m.tid&&keyOf(m.n)===k):null);
+    if(ex){Object.assign(ex,{tid:t.tid,n:t.n,mi:t.mi,hr:t.hr,mo:t.mo,note:t.note,spec:t.spec});if(ex.have==null)ex.have=t.have}else maint.push(t)}
+  store.set('maint',maint);renderMaint()};
+
+/* ---------- Service tab for vehicles other than the Tundra ---------- */
+const SVC={
+ mustang:{t:'2021 Ford Mustang EcoBoost',s:'2.3L EcoBoost I4 turbo · 10R80 10-speed automatic',rows:[
+  ['Engine oil','Ford lists <b>6 qt SAE 5W-30 with filter</b> for the 2.3L EcoBoost, 10,000-mile maximum interval. AMSOIL\'s fitment for your engine code lists Signature Series 5W-50 and filter EA15K51, which is what your orders show.'],
+  ['Automatic transmission (10R80)','Motorcraft <b>MERCON ULV</b> only. Fluid and filter every 150,000 mi.'],
+  ['Oil-change timing','Follow the Intelligent Oil-Life Monitor, never over 1 year or 10,000 mi. Reset the monitor after each change.'],
+  ['Brake fluid','Every 3 years.'],
+  ['Tires','Use the cold pressures on the driver\'s door-jamb label.']],
+  src:'Ford 2021 Mustang Technical Specifications; 2021 Mustang Owner\'s Manual (Normal Scheduled Maintenance); AMSOIL fitment lookup.',
+  links:[['Ford 2021 Mustang tech specs (PDF)','https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/mustang/2021-Mustang-Tech-Specs.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
+ civic:{t:'2020 Honda Civic',s:'1.5L turbo I4 (L15B) · CVT',rows:[
+  ['Engine oil','Honda Genuine 0W-20 or API premium-grade 0W-20. <b>3.7 qt with filter</b> (3.4 qt without). Filter: WIX 57356 per AMSOIL fitment.'],
+  ['CVT fluid','<b>Honda HCF-2 only.</b> It isn\'t interchangeable with other CVT fluids.'],
+  ['Coolant','Honda Long-Life Antifreeze/Coolant Type 2, 50/50 with distilled water.'],
+  ['Brake fluid','Honda Heavy Duty Brake Fluid DOT 3. Every 3 years.'],
+  ['Maintenance Minder','Main code A = oil change; B = oil, filter and inspections. Sub-items: 1 rotate tires · 2 engine air and dust/pollen filters, drive belt · 3 CVT fluid · 4 spark plugs, valve clearance · 5 coolant · 7 brake fluid. Log the work here and reset the Minder in the car.'],
+  ['Tires','Use the cold pressures on the driver\'s door-jamb label. They differ by wheel size.']],
+  src:'Honda owner\'s manual, Vehicle Specifications for 1.5L models; Honda Maintenance Minder; AMSOIL fitment in your tracker.',
+  links:[['2020 Civic Sedan owner\'s manual (PDF)','https://techinfo.honda.com/rjanisis/pubs/OM/AH/ATBA2020OM/enu/ATBA2020OM.pdf'],['2020 Civic Hatchback owner\'s manual (PDF)','https://techinfo.honda.com/rjanisis/pubs/OM/AH/ATGG2020OM/enu/ATGG2020OM.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
+ is350:{t:'2024 Lexus IS 350',s:'3.5L V6 (2GR-FKS)',rows:[
+  ['Engine oil','<b>SAE 0W-20.</b> 5W-20 only as an emergency top-up, then back to 0W-20 at the next change. About <b>6.0 qt with filter on RWD, 6.8 qt on AWD</b> (reference amounts: fill close, then check the dipstick). Filter: WIX 57047 or 57173 per AMSOIL fitment.'],
+  ['Spark plugs','DENSO <b>FK20HBR8</b> iridium, gap 0.031 in (0.8 mm). Don\'t adjust the gap. Replace every 60,000 mi / 72 months.'],
+  ['Schedule','Oil and cabin filter every 10,000 mi / 12 months; tire rotation every 5,000 mi / 6 months.'],
+  ['Tires','Use the cold pressures on the driver\'s door-jamb label.']],
+  src:'Lexus IS owner\'s manual specifications (2GR-FKS); Lexus dealer oil-capacity guide; 2024 Lexus IS Warranty & Services Guide.',
+  links:[['2024 IS 350 Warranty & Services Guide (PDF)','https://assets.sia.toyota.com/publications/en/omms-s/L-MMS-24IS350300/pdf/L-MMS-24IS350300.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
+ quad:{t:'2021 CFMOTO CForce 500',s:'CF500-2A · 493cc single · CVT',rows:[
+  ['Engine oil','SAE 10W-40 four-stroke ATV/UTV oil. Oil, filter and strainer every 100 hr / 12 months / 1,000 mi.'],
+  ['Front gear case','75W-90 gear oil, about 0.3 qt (AMSOIL fitment).'],
+  ['Rear gear case','75W-90 gear oil, about 0.26 qt (AMSOIL fitment).'],
+  ['Coolant','Powersports antifreeze, about 2.01 qt (AMSOIL fitment). Change every 200 hr / 24 months / 4,000 mi; test strength every 50 hr / 6 months.'],
+  ['Brake fluid','DOT 3 or DOT 4. Change every 2 years.'],
+  ['Spark plug','NGK <b>DCPR8E</b>, gap 0.8–0.9 mm (0.031–0.035 in).'],
+  ['Tires','Use the pressures on the ATV\'s tire label or in the owner\'s manual, with a low-pressure (0–15 psi) gauge.']],
+  src:'CFMOTO CForce 500 owner\'s manual intervals (in your tracker); CFMOTO CF500 service manual (spark plug); AMSOIL fitment.',
+  links:[['CPSC recall search (ATVs)','https://www.cpsc.gov/Recalls']]},
+ zeroturn:{t:'Cub Cadet Ultima Z2 54P',s:'Kawasaki 726cc V-twin · Hydro-Gear EZT-2200 transmissions',rows:[
+  ['Engine oil','SAE 10W-30 (AMSOIL Small Engine 10W-30 is what you buy). Cub Cadet lists <b>2.1 qt</b> engine oil capacity. Change every 50 hr; first change on a new engine at 8 hr (Kawasaki).'],
+  ['Air cleaner','Clean and re-oil the foam pre-cleaner every 25 hr; replace the paper element every 100 hr or yearly.'],
+  ['Spark plugs','Check and re-gap every 100 hr and before storage.'],
+  ['Greasing','Front pivot and caster axles every 10 hr; deck wheels every 50 hr.'],
+  ['Other','Clean the engine cooling fins every 25 hr, battery terminals every 10 hr, fuel filter every 100 hr.']],
+  src:'Cub Cadet Ultima Z2 54P specifications and zero-turn maintenance schedule; Kawasaki FR-series engine schedule (in your tracker).',
+  links:[['Cub Cadet Ultima Z2 54P specs','https://www.landmsupply.com/cub-cadet-ultima-series-z2-54p-zero-turn-54-inch']]}};
+function renderSvcGen(){const el=$('svcGen');if(!el)return;const d=SVC[GV];
+  const trk=`<div class="row"><a href="${TRACKER_URL}" target="_blank" rel="noopener"><button class="pri">Open Garage Maintenance Tracker</button></a><button id="svcGoMaint">Maintenance schedule</button></div>`;
+  el.innerHTML=d?`<div class="card"><h2>${esc(d.t)}</h2><div class="muted small">${esc(d.s)}</div>${trk}</div>
+  <div class="card" style="margin-top:12px"><h2>Fluids, capacities and specs</h2><div style="overflow-x:auto"><table><tbody>${d.rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted small">Sources: ${esc(d.src)}</p><div class="row">${d.links.map(l=>`<a href="${l[1]}" target="_blank" rel="noopener"><button>${esc(l[0])}</button></a>`).join('')}</div></div>`
+  :`<div class="card"><h2>Service information</h2><p class="small">No saved specs for this vehicle. Use its owner's manual, and check recalls by VIN at nhtsa.gov/recalls.</p>${trk}</div>`;
+  $('svcGoMaint').onclick=()=>showView('trip')}
+renderSvcGen();
+
 /* Intervals from Toyota's 2018 Tundra FFV Warranty & Maintenance Guide */
 const TOY={
  normal:[{n:'Engine oil & filter',mi:5000,mo:6,note:'If you burn E85 more than half the time: every 2,500 mi / 3 months.'},
@@ -1973,12 +2154,14 @@ function applyVehicle(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('vh-hide',!!allowed&&!allowed.includes(b.dataset.v)));
   document.querySelectorAll('[data-veh]').forEach(el=>el.classList.toggle('vh-hide',!el.dataset.veh.split(' ').includes(VK)));
   if(VP.lab)document.querySelector('#tabs [data-v=lab]').textContent=VP.lab;
-  $('appTitle').innerHTML=esc(VP.title)+' <span>OBD</span>';document.title=VP.title+' OBD';
+  $('appTitle').innerHTML=esc(VP.title)+' <span>'+(VP.noObd?'Service':'OBD')+'</span>';document.title=VP.title+(VP.noObd?' Service':' OBD');
   $('btnVeh').textContent=VEHICLES[VEH_SET]?VP.name+' ▾':'Choose vehicle ▾';
   $('via').querySelector('[value=sim]').textContent='Simulator (no '+VP.noun+')';
   document.querySelector('.dash').classList.toggle('nomid',VK!=='tundra');
   if(VK!=='tundra'){$('simTag').textContent='SIMULATION, not real '+VP.noun+' data';$('dashNote').textContent='Tiles show "—" until the '+VP.noun+' reports that value. Values it doesn\'t support stay grey.';
     const pc=$('pbCard');pc.parentNode.insertBefore(pc,pc.parentNode.firstElementChild);pc.style.marginTop='0'}
+  if(VP.noObd){['via','btnConn','btnHud','simTag'].forEach(id=>$(id).classList.add('vh-hide'));document.querySelector('header .st').classList.add('vh-hide');$('tripGrid').classList.add('vh-hide')}
+  $('hrRow').classList.toggle('vh-hide',!VP.hours);
   document.querySelectorAll('.garage .card').forEach(c=>c.classList.toggle('cur',VEH_SET===c.dataset.gv))}
 applyVehicle();
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const v=b.dataset.pick;
@@ -1988,16 +2171,14 @@ document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const v=
   if(v===VK&&VEH_SET===v){showView('dash');return}
   if(elm.t)await disconnect();location.href=location.pathname});
 $('btnVeh').onclick=()=>showView('garage');
-if(!VEHICLES[VEH_SET]||wantGarage)showView('garage');
+if(!VEHICLES[VEH_SET]||wantGarage)showView('garage');else if(VP.noObd)showView('trip');
 /* after connecting, read the VIN once and warn if it looks like a different vehicle */
 async function vehCheck(){if($('via').value==='sim')return;try{
   const x=pick(parse(await send('0902',4000)),0x49);if(!x)return;
   const vin=String.fromCharCode(...x.data.slice(3).filter(b=>b>=48&&b<=90));if(vin.length<11)return;clog('VIN '+vin);
-  const toyota=/^(5T|4T|JT)/.test(vin),ford=/^(1F|2F|3F)/.test(vin);let msg='';
-  if(VK==='tundra'&&ford)msg='This VIN ('+vin+') looks like a Ford. Switch to the Mustang version?';
-  else if(VK==='tundra'&&!toyota)msg='This VIN ('+vin+') isn\'t a Toyota. Readings on Toyota-only screens may be wrong. Pick the right vehicle?';
-  else if(VK!=='tundra'&&toyota)msg='This VIN ('+vin+') looks like your Toyota. Switch to the Tundra profile?';
-  else if(VK!=='tundra'&&ford)msg='This VIN ('+vin+') looks like a Ford. Switch to the Mustang version?';
+  const other=[...Object.entries(VEHICLES).filter(([k,v])=>v.vin&&k!==VK&&v.vin.test(vin)).map(([k,v])=>[k,v.name]),...(/^1FA/.test(vin)?[['mustang','2021 Mustang']]:[])][0];let msg='';
+  if(other)msg='This VIN ('+vin+') looks like your '+other[1]+'. Switch to it?';
+  else if(VP.vin&&!VP.vin.test(vin))msg='This VIN ('+vin+') doesn\'t look like your '+VP.name+'. Readings on vehicle-specific screens may be wrong. Pick the right vehicle?';
   if(msg){$('vehWarn').innerHTML=esc(msg)+' <button id="vehWarnGo">Choose vehicle</button>';$('vehWarn').style.display='';$('vehWarnGo').onclick=()=>showView('garage')}
 }catch(e){}}
 }
