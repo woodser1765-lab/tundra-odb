@@ -80,6 +80,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .chart{width:100%;height:auto;display:block}.m6bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;min-width:80px}.m6bar i{display:block;height:100%;background:var(--live,#39d9c4)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#gaStat[data-t=ok]{color:#3fb950}#gaStat[data-t=err]{color:#f85149;font-weight:600}#gaStat[data-t=busy]{opacity:.8}
 </style>
 </head>
 <body>
@@ -343,6 +344,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p class="muted small">Your schedule from the Garage Maintenance Tracker, with each service's spec and source. Tap <b>Done today</b> after a service (it uses the odometer/hour meter here), or type the last-done values. A yellow triangle means the service is overdue and you haven't bought the parts.</p>
     <div class="row"><button id="btnTrk" class="pri">Load schedule from Garage tracker</button><a href="https://claude.ai/artifact/8NK4F8Lj8ihAtHUGnncfGo" target="_blank" rel="noopener"><button>Open Garage tracker</button></a></div>
     <div class="row" id="hrRow" hidden><span>Hour meter: <b id="hrVal">not set</b></span><input id="hrIn" type="number" step="0.1" inputmode="decimal" placeholder="Hour-meter reading" style="max-width:200px"><button id="btnHr">Set</button></div>
+    <div class="row" id="gaRow"><span class="small" id="gaStat" data-t="off">Sync with Garage tracker: not set up on this device</span><button id="gaNow" hidden>Sync now</button><button id="gaSet">Set up sync</button><button id="gaForget" hidden>Remove token</button></div>
+    <div id="gaSetup" hidden style="border:1px solid var(--line,#333);border-radius:12px;padding:12px;margin:8px 0">
+      <p class="small" style="margin-top:0"><b>Connect this device to your Garage tracker.</b> Do this once on your phone and once on your PC.</p>
+      <ol class="small" style="padding-left:20px;margin:6px 0">
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new fine-grained token</a>.</li>
+        <li>Name it <b>Garage OBD</b>. Pick an expiration (up to 1 year).</li>
+        <li>Repository access: <b>Only select repositories</b> → <b>garage-data</b>.</li>
+        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+        <li>Generate the token, copy it, and paste it below. It stays on this device only.</li></ol>
+      <div class="row"><input id="gaPat" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="max-width:340px"><button id="gaSave" class="pri">Save and sync</button></div>
+    </div>
     <p class="small" id="mPartsNote" style="margin:4px 0"></p>
     <div style="overflow-x:auto"><table id="mtab"><thead><tr><th>Item</th><th class="num">Every (mi)</th><th class="num">Every (months)</th><th>Last done (mi / date)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row"><input id="mNew" placeholder="Add item, e.g. Differential fluid" style="max-width:320px"><button id="btnMAdd">Add</button></div>
@@ -1161,12 +1173,13 @@ const PARTMAP=[[/inspect|test |check|clean|grease|rotat|torque/i,null],[/diff|ge
  [/transmission|\batf\b/i,/\batf\b|transmission/i],[/cvt fluid/i,/cvt/i],[/brake fluid/i,/brake fluid/i],[/coolant/i,/antifreeze|coolant/i],
  [/oil/i,/motor oil|engine oil|oil filter|small engine oil/i],[/air filter|cabin|pollen/i,/air filter|cabin/i],[/spark plug/i,/spark plug/i],[/fuel filter/i,/fuel filter/i],[/belt/i,/belt/i]];
 function partRx(n){for(const[a,b]of PARTMAP)if(a.test(n||''))return b;return null}
-function snapHave(n){const rx=partRx(n);return!!rx&&[...(TRK_PARTS[GV]||[]),...TRK_PARTS['']].some(p=>rx.test(p))}
+function snapHave(n){const rx=partRx(n);if(!rx)return false;let live=null;try{live=JSON.parse(localStorage.getItem('garage.parts')||'null')}catch(e){}
+  const src=live?[...(live[GV]||[]),...(live['']||[])]:[...(TRK_PARTS[GV]||[]),...TRK_PARTS['']];return src.some(p=>rx.test(p))}
 const haveOf=m=>m.have??snapHave(m.n);
 /* match an older list item to a tracker item by what the service is */
 const KEYS=[['oil',/oil (&|and) filter|oil change|engine oil/i],['rot',/rotat/i],['cabin',/cabin/i],['air',/engine air|air filter/i],['plug',/spark plug/i],['cool',/^(engine )?coolant/i],['brake',/brake fluid/i],['fdiff',/front diff/i],['rdiff',/rear diff|rear axle/i],['xfer',/transfer case/i],['atf',/transmission fluid|\batf\b/i]];
 const keyOf=n=>(KEYS.find(k=>k[1].test(n||''))||[])[0];
-const trkList=()=>(TRK[GV]||[]).map(t=>({tid:t.id,n:t.n,mi:t.mi??null,hr:t.hr??null,mo:t.mo??null,note:t.note||'',spec:t.spec||'',have:snapHave(t.n)}));
+const trkList=()=>(TRK[GV]||[]).map(t=>({tid:t.id,n:t.n,mi:t.mi??null,hr:t.hr??null,mo:t.mo??null,note:t.note||'',spec:t.spec||''}));
 const TRI='<svg class="tri" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Overdue, parts not purchased" style="vertical-align:-3px;margin-right:4px"><title>Overdue and no parts purchased</title><path d="M12 2.5 23 21.5H1z" fill="#f5c400" stroke="#7a5f00" stroke-width="1.2" stroke-linejoin="round"/><rect x="10.9" y="8.5" width="2.2" height="7" rx="1" fill="#1a1a1a"/><circle cx="12" cy="18.2" r="1.3" fill="#1a1a1a"/></svg>';
 let maint=store.get('maint',null)||(TRK[GV]?trkList():G_DEFAULT.map(x=>({...x})));
 let hrs=store.get('hours',null);
@@ -1194,18 +1207,18 @@ function renderMaint(){
   $('mPartsNote').innerHTML=needN?`${TRI}<b>${needN} overdue service${needN>1?'s':''} with no parts bought.</b> Tick "On hand" if you have them.`:'';
   if($('hrVal'))$('hrVal').textContent=hrs!=null?(+hrs).toLocaleString()+' hr':'not set'}
 $('mtab').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const m=maint[+t.dataset.i];
-  if(k==='have')m.have=t.checked;else if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:((k==='lastMi'||k==='lastHr')&&v===0?0:null)}store.set('maint',maint);renderMaint()});
+  m.mtime=Date.now();if(k==='have')m.have=t.checked;else if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:((k==='lastMi'||k==='lastHr')&&v===0?0:null)}store.set('maint',maint);renderMaint();gaSoon()});
 $('mtab').addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.done){const m=maint[+t.dataset.done];
     if(G_MI&&!G_HR&&odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
     if(G_HR&&hrs==null&&!await ask('No hour meter set','Enter the hour-meter reading on this tab first so hour tracking works. Save the date only?'))return;
-    if(G_MI)m.lastMi=odoMi();if(G_HR)m.lastHr=hrs;m.lastD=ymd();if(partRx(m.n))m.have=false;store.set('maint',maint);renderMaint()}
-  if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint()}}});
+    if(G_MI)m.lastMi=odoMi();if(G_HR)m.lastHr=hrs;m.lastD=ymd();if(partRx(m.n))m.have=false;m.mtime=Date.now();gaLog(m);store.set('maint',maint);renderMaint();gaSoon()}
+  if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){gaTomb(maint[+t.dataset.del]);maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint();gaSoon()}}});
 if($('btnHr'))$('btnHr').onclick=()=>{const v=parseFloat($('hrIn').value);if(!(v>=0))return;hrs=v;store.set('hours',hrs);$('hrIn').value='';renderMaint()};
 $('btnTrk').onclick=async()=>{if(!TRK[GV])return;
   if(!await ask('Load schedule from Garage tracker?','Adds or updates the intervals, specs and notes from your Garage Maintenance Tracker (copied '+TRK_AT+'). Last-done mileage, hours and dates stay as they are. Items you added yourself are kept.'))return;
   for(const t of trkList()){const k=keyOf(t.n),ex=maint.find(m=>m.tid===t.tid)||maint.find(m=>m.n.toLowerCase()===t.n.toLowerCase())||(k&&maint.filter(m=>!m.tid&&keyOf(m.n)===k).length===1?maint.find(m=>!m.tid&&keyOf(m.n)===k):null);
-    if(ex){Object.assign(ex,{tid:t.tid,n:t.n,mi:t.mi,hr:t.hr,mo:t.mo,note:t.note,spec:t.spec});if(ex.have==null)ex.have=t.have}else maint.push(t)}
+    if(ex){Object.assign(ex,{mtime:Date.now(),tid:t.tid,n:t.n,mi:t.mi,hr:t.hr,mo:t.mo,note:t.note,spec:t.spec});}else maint.push({...t,mtime:Date.now()})}
   store.set('maint',maint);renderMaint()};
 
 /* ---------- Service tab for vehicles other than the Tundra ---------- */
@@ -1260,6 +1273,104 @@ function renderSvcGen(){const el=$('svcGen');if(!el)return;const d=SVC[GV];
   :`<div class="card"><h2>Service information</h2><p class="small">No saved specs for this vehicle. Use its owner's manual, and check recalls by VIN at nhtsa.gov/recalls.</p>${trk}</div>`;
   $('svcGoMaint').onclick=()=>showView('trip')}
 renderSvcGen();
+/* ---------- garage.json sync core (shared by the Garage tracker and the OBD app) ----------
+   One file, woodser1765-lab/garage-data/garage.json, holds every record keyed by id.
+   Each record carries mtime (ms). Merging keeps the newer copy of each record; a
+   deletion is a tombstone in "deleted" ("col/id": ms) and wins over older copies. */
+const GS={owner:'woodser1765-lab',repo:'garage-data',path:'garage.json',branch:'main'};
+const GS_COLS=['items','tasks','logs','purchases'];
+function gsEmpty(){return{schema:1,updatedAt:0,items:{},tasks:{},logs:{},purchases:{},deleted:{}}}
+function gsNorm(d){const o=gsEmpty();if(!d||typeof d!=='object')return o;GS_COLS.forEach(c=>{const v=d[c];if(v&&typeof v==='object')for(const k in v){if(v[k]&&typeof v[k]==='object')o[c][k]={...v[k],id:k}}});if(d.deleted&&typeof d.deleted==='object')for(const k in d.deleted){const t=+d.deleted[k];if(t>0)o.deleted[k]=t}o.updatedAt=+d.updatedAt||0;return o}
+function gsMerge(a,b){a=gsNorm(a);b=gsNorm(b);const o=gsEmpty();
+  for(const c of GS_COLS){for(const id of new Set([...Object.keys(a[c]),...Object.keys(b[c])])){const x=a[c][id],y=b[c][id];o[c][id]=!x?y:!y?x:((+y.mtime||0)>(+x.mtime||0)?y:x)}}
+  for(const k of new Set([...Object.keys(a.deleted),...Object.keys(b.deleted)])){const t=Math.max(a.deleted[k]||0,b.deleted[k]||0);o.deleted[k]=t;const i=k.indexOf('/'),c=k.slice(0,i),id=k.slice(i+1);const r=o[c]&&o[c][id];if(r&&(+r.mtime||0)<=t)delete o[c][id]}
+  o.updatedAt=Math.max(a.updatedAt,b.updatedAt);return o}
+function gsCanon(d){d=gsNorm(d);const s=v=>Array.isArray(v)?v.map(s):v&&typeof v==='object'?Object.keys(v).sort().reduce((m,k)=>(m[k]=s(v[k]),m),{}):v;const x=s(d);delete x.updatedAt;return JSON.stringify(x)}
+const gsSame=(a,b)=>gsCanon(a)===gsCanon(b);
+const gsText=d=>JSON.stringify({...gsNorm(d),updatedAt:Date.now()},null,1);
+function gsParse(t){try{return gsNorm(JSON.parse(t))}catch(e){throw new Error('garage.json is not valid JSON')}}
+
+/* ---------- sync with the Garage tracker through garage.json on GitHub (needs a token on this device) ---------- */
+const gaPat=()=>{try{return localStorage.getItem('garage.pat')||''}catch(e){return''}};
+let gaBusy=false,gaTimer=null;
+function gaShow(t,msg){const el=$('gaStat');if(el){el.textContent=msg;el.dataset.t=t}}
+const gaB64=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+const gaUnB64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const gaHdr=pat=>({Authorization:'Bearer '+pat,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+const GA_URL=`https://api.github.com/repos/${GS.owner}/${GS.repo}`;
+function gaErr(msg,extra){const e=new Error(msg);Object.assign(e,extra||{});return e}
+async function gaGet(pat){
+  const r=await fetch(`${GA_URL}/contents/${GS.path}?ref=${GS.branch}`,{headers:gaHdr(pat),cache:'no-store'});
+  if(r.status===401)throw gaErr('GitHub rejected the token. Paste a new one under Set up sync.');
+  if(r.status===404){const rr=await fetch(GA_URL,{headers:gaHdr(pat),cache:'no-store'});
+    if(!rr.ok)throw gaErr('This token can\'t see the garage-data repo. Give it access to garage-data.');return{doc:null,sha:null}}
+  if(!r.ok)throw gaErr('GitHub answered '+r.status+' when reading.');
+  const j=await r.json();return{doc:gsParse(gaUnB64(j.content||'')),sha:j.sha}}
+async function gaPut(pat,doc,sha){
+  const body={message:'OBD app sync ('+GV+')',content:gaB64(gsText(doc)),branch:GS.branch};if(sha)body.sha=sha;
+  const r=await fetch(`${GA_URL}/contents/${GS.path}`,{method:'PUT',headers:{...gaHdr(pat),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)throw gaErr('conflict',{conflict:true});
+  if(r.status===403||r.status===404)throw gaErr('The token can read but not save. Set Contents to Read and write for garage-data.');
+  if(!r.ok)throw gaErr('GitHub answered '+r.status+' when saving.')}
+const gaUnit=it=>(it&&it.unit)||(G_MI?'mi':'hr');
+function gaLog(m){const it=null,unit=G_MI?'mi':'hr',o=odoMi();const logs=store.get('glogs',[]);
+  logs.push({id:'app'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),itemId:GV,date:ymd(),
+    reading:unit==='hr'?(hrs!=null?+hrs:null):(o!=null?Math.round(o):null),reading2:G_MI&&G_HR&&hrs!=null?+hrs:null,
+    work:[m.n],cost:null,by:'Me',products:'',notes:'Logged in the OBD app',mtime:Date.now()});store.set('glogs',logs)}
+function gaTomb(m){if(!m||!m.tid)return;const d=store.get('gdel',{});d['tasks/'+m.tid]=Date.now();store.set('gdel',d)}
+function gaLocalDoc(remote){
+  const d=gsEmpty(),it=remote&&remote.items[GV],unit=gaUnit(it);
+  for(const m of maint){
+    if(!m.tid){m.tid='app-'+GV+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);m.mtime=Date.now()}
+    if(!(m.mtime>0))continue; /* only what this device changed; the tracker's copy wins otherwise */
+    const prev=(remote&&remote.tasks[m.tid])||{};
+    const t={...prev,id:m.tid,itemId:GV,name:m.n,note:m.note||'',spec:m.spec||'',intervalMonths:m.mo??null,lastDate:m.lastD||'',partsOnHand:m.have===true,mtime:m.mtime};
+    if(unit==='hr'){t.intervalDist=m.hr??null;t.lastReading=m.lastHr??null}
+    else{t.intervalDist=m.mi??null;t.lastReading=m.lastMi??null;if(G_HR){t.intervalDist2=m.hr??null;t.lastReading2=m.lastHr??null}}
+    d.tasks[m.tid]=t}
+  if(it){const o={...it};let ch=false;const om=odoMi();
+    if(unit==='hr'){if(hrs!=null&&(o.reading==null||+hrs>+o.reading)){o.reading=+hrs;ch=true}}
+    else{if(om!=null&&(o.reading==null||om>+o.reading+1)){o.reading=Math.round(om);ch=true}
+      if(G_HR&&hrs!=null&&(o.reading2==null||+hrs>+o.reading2)){o.reading2=+hrs;ch=true}}
+    if(ch){o.readingDate=ymd();o.mtime=Date.now();d.items[GV]=o}}
+  const dl=store.get('gdel',{});for(const k in dl)d.deleted[k]=dl[k];
+  for(const l of store.get('glogs',[]))d.logs[l.id]=l;
+  return d}
+function gaApply(m){
+  const it=m.items[GV],unit=gaUnit(it),byTid=new Map(maint.filter(x=>x.tid).map(x=>[x.tid,x]));
+  for(const t of Object.values(m.tasks)){if(t.itemId!==GV)continue;
+    let x=byTid.get(t.id);const tm=+t.mtime||0;if(x&&(x.mtime||0)>tm)continue;
+    if(!x){x={tid:t.id};maint.push(x)}
+    Object.assign(x,{n:t.name||x.n||'Service',note:t.note||'',spec:t.spec||'',mo:t.intervalMonths??null,lastD:t.lastDate||null,mtime:tm,have:t.partsOnHand?true:(x.have===false?false:undefined)});
+    if(unit==='hr'){x.hr=t.intervalDist??null;x.lastHr=t.lastReading??null}
+    else{x.mi=t.intervalDist??null;x.lastMi=t.lastReading??null;if(G_HR){x.hr=t.intervalDist2??null;x.lastHr=t.lastReading2??null}}}
+  maint=maint.filter(x=>{const dt=x.tid&&!m.tasks[x.tid]&&m.deleted['tasks/'+x.tid];return!(dt&&dt>=(x.mtime||0))});
+  if(it){if(unit==='hr'){if(it.reading!=null&&(hrs==null||+it.reading>+hrs)){hrs=+it.reading;store.set('hours',hrs)}}
+    else{const om=odoMi();if(it.reading!=null&&(om==null||+it.reading>om+1)){odo={km:+it.reading/KM2MI,at:Date.now()};store.set('odo',odo)}
+      if(G_HR&&it.reading2!=null&&(hrs==null||+it.reading2>+hrs)){hrs=+it.reading2;store.set('hours',hrs)}}}
+  const parts={};for(const p of Object.values(m.purchases))if(p.status==='open'){const k=p.itemId||'';(parts[k]=parts[k]||[]).push(p.product||'')}
+  try{localStorage.setItem('garage.parts',JSON.stringify(parts))}catch(e){}
+  store.set('maint',maint);renderMaint()}
+async function gaSync(){
+  const pat=gaPat();gaUi();if(!pat)return;if(gaBusy)return;gaBusy=true;gaShow('busy','Syncing with Garage tracker…');
+  try{for(let a=0;a<2;a++){
+      const r=await gaGet(pat),local=gaLocalDoc(r.doc),merged=r.doc?gsMerge(r.doc,local):gsNorm(local);
+      gaApply(merged);
+      if(!(r.doc&&gsSame(merged,r.doc))){try{await gaPut(pat,merged,r.sha)}catch(e){if(a===0&&e.conflict)continue;throw e}}
+      store.set('gdel',{});store.set('glogs',[]);break}
+    gaShow('ok','Synced with Garage tracker '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}
+  catch(e){gaShow('err',e instanceof TypeError?'Offline or GitHub unreachable. Will try again.':(e.message||String(e)))}
+  finally{gaBusy=false}}
+function gaSoon(){clearTimeout(gaTimer);if(gaPat())gaTimer=setTimeout(gaSync,3000)}
+function gaUi(){const on=!!gaPat();$('gaNow').hidden=!on;$('gaForget').hidden=!on;$('btnTrk').hidden=on;if(!on)gaShow('off','Sync with Garage tracker: not set up on this device')}
+$('gaSet').onclick=()=>{$('gaSetup').hidden=!$('gaSetup').hidden};
+$('gaSave').onclick=()=>{const v=$('gaPat').value.trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){gaShow('err','That doesn\'t look like a GitHub token (it starts with github_pat_).');return}
+  try{localStorage.setItem('garage.pat',v)}catch(e){}$('gaPat').value='';$('gaSetup').hidden=true;gaSync()};
+$('gaForget').onclick=async()=>{if(!await ask('Remove the GitHub token from this device?','Sync stops on this device. Your data on GitHub and in the tracker stays.'))return;try{localStorage.removeItem('garage.pat')}catch(e){}gaUi()};
+$('gaNow').onclick=()=>gaSync();
+gaUi();setTimeout(gaSync,1500);setInterval(()=>{if(document.visibilityState==='visible')gaSync()},120000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gaSync()});
+
 
 /* Ford 2021 Mustang Normal Scheduled Maintenance (owner's manual) */
 const TOY={
@@ -1279,7 +1390,7 @@ function addToy(list){let added=0;for(const it of list){const ex=maint.find(m=>m
 $('btnToy').onclick=async()=>{if(!await ask('Load Ford schedule?','Replaces the starter list with the intervals from Ford\'s Normal Scheduled Maintenance. Items you added yourself are kept. Then tap "Done today" or set the last-done mileage for each.'))return;
   const keep=maint.filter(m=>!['Engine oil & filter','Tire rotation','Engine air filter','Cabin air filter','Brake fluid','Coolant','Transmission fluid','Rear axle fluid','Spark plugs'].includes(m.n));maint=keep;addToy(TOY.normal)};
 $('btnToyTow').onclick=()=>addToy(TOY.tow);$('btnToyDust').onclick=()=>addToy(TOY.dust);
-$('btnMAdd').onclick=()=>{const n=$('mNew').value.trim();if(!n)return;maint.push({n});$('mNew').value='';store.set('maint',maint);renderMaint()};
+$('btnMAdd').onclick=()=>{const n=$('mNew').value.trim();if(!n)return;maint.push({n,mtime:Date.now()});$('mNew').value='';store.set('maint',maint);renderMaint();gaSoon()};
 
 /* ---------- service manual (user's own PDFs, stored on this device) ---------- */
 /* legacy build: works on older Safari (iPadOS 15) as well as current browsers */
