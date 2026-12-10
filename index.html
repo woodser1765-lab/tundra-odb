@@ -745,7 +745,10 @@ function parse(txt,ext){
     if(/^[0-9A-F]{3}$/i.test(tok[0])){ecu=tok[0].toUpperCase();bytes=tok.slice(1).map(x=>parseInt(x,16))}
     else if(tok.length>4&&/^18$/i.test(tok[0])){ecu=tok.slice(0,4).join('');bytes=tok.slice(4).map(x=>parseInt(x,16))}
     else continue;
-    if(ext)bytes=bytes.slice(1);
+    if(ext&&bytes.length>1){ // some adapters print the extended-address byte (e.g. 758 F1 06 61 ...), some strip it (758 06 61 ...)
+      const p0=bytes[0]>>4,e0=per[ecu],started=!!(e0&&e0.len>0&&e0.data.length<e0.len);
+      const looksPci=(p0===0&&bytes[0]>=1&&bytes[0]<=bytes.length-1)||p0===1||(p0===2&&started)||p0===3;
+      if(!looksPci)bytes=bytes.slice(1)}
     if(bytes.some(isNaN)||!bytes.length)continue;
     const pci=bytes[0]>>4;
     if(!per[ecu]){per[ecu]={len:0,data:[]};order.push(ecu)}
@@ -857,7 +860,8 @@ async function poll(){
     if(multiOK!==false&&fast.length){
       const batch=fast.slice(0,6);const sc=slowNext.length?slowNext[slowI%slowNext.length]:null;if(sc&&PLEN[sc]&&batch.length<6&&!batch.includes(sc))batch.push(sc);
       const ok=await readMulti(batch);
-      if(ok){multiOK=true;multiFail=0;if(sc&&batch.includes(sc))slowI++}
+      if(sc&&batch.includes(sc))slowI++; // always move on, so one quirky slow PID can't keep failing the combined request
+      if(ok){multiOK=true;multiFail=0}
       else{multiFail++;if(multiOK!==true||multiFail>=3){multiOK=false;clog('Combined requests not supported; using one PID per request.')}for(const c of fast)await readPid(c)}}
     else for(const c of FAST)if(supported.has(c))await readPid(c);
     if(await startWatch())continue;
