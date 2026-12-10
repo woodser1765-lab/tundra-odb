@@ -45,6 +45,12 @@ main{padding:10px max(2.5vw,14px) 48px;max-width:1440px;margin:0 auto}
 .dash .col{display:grid;gap:14px;align-content:start}
 @media(max-width:1100px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dash .mid{grid-column:1/-1;order:-1}}
 @media(max-width:640px){.dash{grid-template-columns:minmax(0,1fr)}}
+.vh-hide{display:none!important}
+.dash.nomid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media(max-width:640px){.dash.nomid{grid-template-columns:minmax(0,1fr)}}
+.garage{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.garage .card{display:flex;flex-direction:column;gap:6px}.garage .card.cur{outline:2px solid var(--live)}
+.garage ul{margin:4px 0 6px 18px;padding:0}.garage .card button{margin-top:auto}
+#btnVeh{font-weight:700}
 .gauge svg{width:100%;height:auto;display:block}
 .alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .alert{padding:12px 16px;border-radius:14px;background:rgba(255,90,95,.14);border:1px solid rgba(255,90,95,.6);font-weight:600}
@@ -83,7 +89,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </head>
 <body>
 <header>
-  <h1>Tundra <span>OBD</span></h1>
+  <h1 id="appTitle">Tundra <span>OBD</span></h1>
+  <button id="btnVeh" title="Choose which vehicle you're connecting to">2018 Tundra ▾</button>
   <span class="st"><span id="dot" class="dot"></span><span id="stat">Not connected</span></span>
   <span id="simTag" class="sim">SIMULATION — not real truck data</span>
   <span class="grow"></span>
@@ -108,10 +115,31 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </nav>
 <main>
 
+<section id="v-garage" class="view">
+  <h2 style="margin:4px 0 6px">Which vehicle are you connecting to?</h2>
+  <p class="muted small" style="margin:0 0 14px">Pick the vehicle first, then tap Connect. Each vehicle keeps its own settings, maintenance list and logs, and the app only shows the screens that work on it. You can switch any time with the vehicle button at the top.</p>
+  <div class="garage">
+    <div class="card" data-gv="tundra"><h2 style="margin:0">2018 Toyota Tundra</h2><div class="muted small">5.7L V8 flex-fuel · Platinum/1794 · OBDLink CX</div>
+      <ul class="small"><li>Live data, ethanol estimate, fuel trims</li><li>Toyota PIDs: transmission temp, tires, 4WD, tilt</li><li>ATF level check, Service tab, bulletins and recalls</li></ul>
+      <button class="pri" data-pick="tundra">Use the Tundra</button></div>
+    <div class="card" data-gv="mustang"><h2 style="margin:0">2021 Ford Mustang</h2><div class="muted small">2.3L EcoBoost · 10-speed automatic</div>
+      <ul class="small"><li>Opens the Mustang version of the app</li><li>Ford PIDs, boost and live data</li><li>Its own settings and logs</li></ul>
+      <button class="pri" data-pick="mustang">Use the Mustang</button></div>
+    <div class="card" data-gv="atv"><h2 style="margin:0">2021 CFMOTO CForce 500</h2><div class="muted small">16-pin diagnostic plug under the seat (UAES MSE 6.0 ECU)</div>
+      <ul class="small"><li>ATV probe: finds what the ECU will answer</li><li>Standard live data and codes, if the ECU supports them</li><li>Incline from the phone's own sensors, trip and maintenance</li></ul>
+      <p class="small" style="margin:0"><b>Before plugging in:</b> check for about 12 V between pin 16 and pin 4 or 5. CFMOTO uses its own adapter for this port.</p>
+      <button class="pri" data-pick="atv">Use the CForce</button></div>
+    <div class="card" data-gv="obd"><h2 style="margin:0">Other car or truck</h2><div class="muted small">Any standard OBD-II vehicle (1996 and newer in the U.S.)</div>
+      <ul class="small"><li>Standard live data, fuel economy, codes, readiness</li><li>Probe for extra modules</li><li>No Toyota-only screens</li></ul>
+      <button class="pri" data-pick="obd">Use another vehicle</button></div>
+  </div>
+</section>
+
 <section id="v-dash" class="view act">
+  <div id="vehWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
   <div id="envWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
   <div id="alerts" class="alerts"></div>
-  <div class="row" style="margin:0 0 12px"><button id="atfBtn">ATF level check</button></div>
+  <div class="row" style="margin:0 0 12px" data-veh="tundra"><button id="atfBtn">ATF level check</button></div>
   <div id="atfCard" class="card" style="display:none;margin-bottom:12px">
     <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">ATF level check</h2><button id="atfOff">Close</button></div>
     <div id="atfStat" style="margin:10px 0"></div>
@@ -130,7 +158,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="card gauge"><svg id="gRpm" viewBox="0 0 300 190" role="img" aria-label="Engine RPM"></svg></div>
       <div class="card gauge"><svg id="gSpd" viewBox="0 0 300 190" role="img" aria-label="Vehicle speed"></svg></div>
     </div>
-    <div class="card mid" style="display:flex;flex-direction:column;gap:8px">
+    <div class="card mid" style="display:flex;flex-direction:column;gap:8px" data-veh="tundra">
       <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Truck</h2>
         <div class="seg" id="drvSeg" role="group" aria-label="Drive mode"><button data-d="2WD">2WD</button><button data-d="4H">4H</button><button data-d="4L">4L</button></div></div>
       <svg id="truck" viewBox="0 0 420 500" style="width:100%;max-height:560px" role="img" aria-label="Top view of the truck with tire pressures">
@@ -243,7 +271,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <h2>Trouble codes</h2>
       <div class="row">
         <button id="btnCodes" class="pri">Read codes</button>
-        <button id="btnAllCodes">Scan all modules</button>
+        <button id="btnAllCodes" data-veh="tundra">Scan all modules</button>
         <button id="btnClear" class="dng">Clear codes…</button>
       </div>
       <div id="allCodes"></div>
@@ -326,11 +354,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
   <div class="card" style="margin-top:12px">
     <h2>Maintenance</h2>
-    <p class="muted small">Enter the intervals from your Toyota Warranty &amp; Maintenance Guide (or your own). "Last done" uses the estimated odometer.</p>
+    <p class="muted small">Enter the intervals from your owner's manual or maintenance guide (or your own). "Last done" uses the estimated odometer.</p>
     <div style="overflow-x:auto"><table id="mtab"><thead><tr><th>Item</th><th class="num">Every (mi)</th><th class="num">Every (months)</th><th>Last done (mi / date)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row"><input id="mNew" placeholder="Add item, e.g. Differential fluid" style="max-width:320px"><button id="btnMAdd">Add</button></div>
-    <div class="row"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
-    <p class="muted small">Source: Toyota 2018 Tundra FFV Warranty &amp; Maintenance Guide (TIS). Toyota says to add the towing and dirt-road items only if most of your driving is done that way.</p>
+    <div class="row" data-veh="tundra"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
+    <p class="muted small" data-veh="tundra">Source: Toyota 2018 Tundra FFV Warranty &amp; Maintenance Guide (TIS). Toyota says to add the towing and dirt-road items only if most of your driving is done that way.</p>
   </div>
   <div class="card" style="margin-top:12px">
     <h2>Drive history</h2>
@@ -469,7 +497,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </section>
 
 <section id="v-lab" class="view">
-  <div class="card">
+  <div class="card" data-veh="tundra">
     <h2>Toyota-specific data: transmission temp, tire pressure, steering angle</h2>
     <p class="muted small">These live in Toyota's own modules, not standard OBD2. The presets come from owners of other Toyotas (Tacoma, 4Runner, Prius, GX) and are <b>not verified on a 2018 Tundra</b>. Test each one with the engine running and compare against something you trust: trans temp should sit near coolant temp once warm, tire pressure should match your dash or a gauge, and steering should read 0 with the wheel straight. Then pin it.</p>
     <div class="form">
@@ -487,7 +515,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div id="pinList"></div>
     <pre id="labOut">Result shows here.</pre>
   </div>
-  <div class="card" style="margin-top:14px">
+  <div class="card" style="margin-top:14px" data-veh="tundra">
     <h2>Find it on your truck: 4WD position, tilt sensor and more</h2>
     <p class="muted small">Toyota hasn't published where the 4WD position lives, so this finds it on your truck. Park safely with the engine running. Use 4L only when stopped, the way Toyota says to shift into it.</p>
     <ol class="small muted" style="padding-left:18px;margin:6px 0">
@@ -507,13 +535,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div id="dDiff" style="overflow-x:auto"></div>
     <pre id="dLive" style="display:none;margin-top:8px"></pre>
   </div>
-  <div class="card" style="margin-top:14px">
+  <div class="card" style="margin-top:14px" id="pbCard">
     <h2>Other vehicle probe (ATV, mower, motorcycle)</h2>
     <p class="muted small">For a vehicle that isn't a car, like the CFMOTO CForce. It tries every CAN and K-line protocol the OBDLink CX supports, then a few <b>read-only</b> requests (OBD data, VIN, ECU ID, data blocks), and records every reply. It never sends anything that clears codes, changes settings or writes to the ECU. Key on, engine running, then tap Probe. When it's done, copy the log and send it to Claude.</p>
     <div class="row"><button id="pbGo" class="pri">Probe this vehicle</button><button id="pbCopy">Copy log</button><span id="pbNote" class="muted small"></span></div>
     <pre id="pbOut" style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
   </div>
-  <div class="card" style="margin-top:14px">
+  <div class="card" style="margin-top:14px" data-veh="tundra">
     <h2>Automatic finders: transmission temperature and wheel speeds</h2>
     <h3>Transmission temperature (pan and torque converter)</h3>
     <p class="muted small">Tries every transmission-temperature request Toyota owners have published (Tacoma, 4Runner, Land Cruiser, GX) and keeps the ones that give a sensible answer on your truck. Run it with the engine running, ideally warmed up. Pan temp goes to the <b>Trans temp</b> tile and converter temp to the <b>Converter temp</b> tile. A result that exactly matches coolant is flagged, because it may be engine temperature instead.</p>
@@ -619,7 +647,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const store={get(k,d){try{const v=localStorage.getItem('tobd.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tobd.'+k,JSON.stringify(v))}catch(e){}}};
+/* ---------- vehicle profiles: each vehicle has its own saved data and only the screens that work on it ---------- */
+const VEHICLES={
+  tundra:{name:'2018 Tundra',title:'Tundra',noun:'truck',tabs:null,tilesHide:[],
+    maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]},
+  atv:{name:'CForce 500',title:'CForce',noun:'ATV',tabs:['dash','diag','trip','lab','log','set'],lab:'ATV probe',tilesHide:['TT','TT2','GEAR','MPG'],
+    maint:[{n:'Engine oil & filter'},{n:'Air filter'},{n:'Spark plug'},{n:'Coolant'},{n:'Front differential oil'},{n:'Rear gear case oil'},{n:'CVT belt inspection'},{n:'Brake fluid'},{n:'Valve clearance'},{n:'Grease fittings'}]},
+  obd:{name:'Other vehicle',title:'Vehicle',noun:'vehicle',tabs:['dash','diag','eco','trip','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],
+    maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Spark plugs'}]}};
+const VEH_SET=(()=>{try{return localStorage.getItem('tobd.vehicle')}catch(e){return null}})();
+const wantGarage=/[?&]garage=1/.test(location.search);
+if(VEH_SET==='mustang'&&!wantGarage){location.replace('mustang/')}
+const VK=VEHICLES[VEH_SET]?VEH_SET:'tundra',VP=VEHICLES[VK],VPRE=VK==='tundra'?'tobd.':'tobd.'+VK+'.';
+const store={get(k,d){try{const v=localStorage.getItem(VPRE+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(VPRE+k,JSON.stringify(v))}catch(e){}}};
 const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',fuelU:'mpg',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
 const C2F=c=>c*9/5+32, KM2MI=0.621371;
 const conEl=$('con');let conLines=[];
@@ -819,13 +859,14 @@ async function connect(){
     for(const c of['ATE0','ATL0','ATS1','ATH1','ATAT1','ATST64','ATSP0'])await send(c);
     let ok=false;
     for(let i=0;i<3&&!ok;i++){const r=await send('0100',9000);const x=pick(parse(r),0x41);if(x){ok=true}else await sleep(800)}
+    if(!ok&&VK!=='tundra'){setStat('Adapter connected; the '+VP.noun+' did not answer standard OBD','on');$('btnConn').textContent='Disconnect';clog('No standard OBD answer. Use the '+(VP.lab||'probe')+' tab to find what the ECU answers.');showView('lab');$('pbNote').textContent='The '+VP.noun+' did not answer standard OBD requests. Tap Probe this vehicle.';$('btnConn').disabled=false;return}
     if(!ok)throw new Error('The adapter answered, but the truck did not. Is the ignition ON (engine running or key on)?');
     const proto=await send('ATDPN');clog('protocol '+proto);
     await scanSupported();
     setStat('Connected — '+t.name,'on');$('btnConn').textContent='Disconnect';
     try{if(cfg.wake==='1'&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
     Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});Object.assign(sl,{state:null,session:false,pend:null});multiOK=null;multiFail=0;Object.assign(m6,{session:false,misT:0,misPrev:null,misTot:null,sup:null,misSup:null,conT:Date.now()});live={};liveT={};loadSong();maintOnConnect();
-    polling=true;poll();
+    polling=true;poll();vehCheck();
   }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
   $('btnConn').disabled=false}
 async function disconnect(dropped){
@@ -1009,7 +1050,7 @@ function tileHTML(code){
     if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn'}
   if(na)cls+=' na';
   return`<div class="${cls}"${code==='MPG'?' data-fuelu="1" role="button" tabindex="0" style="cursor:pointer"':''}><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
-function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F','52'].includes(c))).map(tileHTML).join('')}
+function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!VP.tilesHide.includes(c)).filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F','52'].includes(c))).map(tileHTML).join('')}
 function alerts(){
   const a=[],wF=x=>cfg.units==='us'?x:(x-32)*5/9,U=cfg.units==='us'?'°F':'°C';
   if(live['05']!=null){const c=disp('05',live['05'])[0];if(c>=wF(cfg.cool))a.push(['','Coolant HOT: '+c.toFixed(0)+U+'. Pull over safely and let it idle or shut off.'])}
@@ -1148,7 +1189,7 @@ $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$(
 $('btnRaw').onclick=async()=>{const c=$('rawIn').value.trim().toUpperCase();if(!c||!elm.t)return;if(/^(04|14|2E|31|3B|10|11|27)/.test(c.replace(/\s/g,''))&&!await ask('Send '+c+'?','This is not a read-only request. It can clear data or change module state.'))return;await send(c.replace(/\s/g,''),5000)};
 
 /* ---------- maintenance ---------- */
-let maint=store.get('maint',[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]);
+let maint=store.get('maint',VP.maint.map(x=>({...x})));
 function odoMi(){return odo?(odo.km*KM2MI):null}
 function renderMaint(){const o=odoMi();
   $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{let st='<span class="pill na">set interval</span>';
@@ -1926,6 +1967,39 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 if(!navigator.bluetooth&&!navigator.serial)$('dashNote').textContent=isIOS?'On iPad, Safari can\'t talk to Bluetooth adapters. Open this same page in the free Bluefy browser from the App Store. Simulator mode works here.':'This browser can\'t talk to OBD adapters. Use Chrome or Edge on Windows or Android. Simulator mode works anywhere.';
 else if(!navigator.serial)$('via').querySelector('[value=serial]').disabled=true;
 render();renderMaint();renderStarts();renderHist();renderAcc();renderWs();renderM6();renderCmds();
+/* ---------- apply vehicle profile ---------- */
+function applyVehicle(){
+  const allowed=VP.tabs;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('vh-hide',!!allowed&&!allowed.includes(b.dataset.v)));
+  document.querySelectorAll('[data-veh]').forEach(el=>el.classList.toggle('vh-hide',!el.dataset.veh.split(' ').includes(VK)));
+  if(VP.lab)document.querySelector('#tabs [data-v=lab]').textContent=VP.lab;
+  $('appTitle').innerHTML=esc(VP.title)+' <span>OBD</span>';document.title=VP.title+' OBD';
+  $('btnVeh').textContent=VEHICLES[VEH_SET]?VP.name+' ▾':'Choose vehicle ▾';
+  $('via').querySelector('[value=sim]').textContent='Simulator (no '+VP.noun+')';
+  document.querySelector('.dash').classList.toggle('nomid',VK!=='tundra');
+  if(VK!=='tundra'){$('simTag').textContent='SIMULATION, not real '+VP.noun+' data';$('dashNote').textContent='Tiles show "—" until the '+VP.noun+' reports that value. Values it doesn\'t support stay grey.';
+    const pc=$('pbCard');pc.parentNode.insertBefore(pc,pc.parentNode.firstElementChild);pc.style.marginTop='0'}
+  document.querySelectorAll('.garage .card').forEach(c=>c.classList.toggle('cur',VEH_SET===c.dataset.gv))}
+applyVehicle();
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const v=b.dataset.pick;
+  if(elm.t&&v!==VK&&!(await ask('Switch vehicle?','This disconnects from the adapter and reloads the app for the '+(v==='mustang'?'Mustang':VEHICLES[v].name)+'.')))return;
+  try{localStorage.setItem('tobd.vehicle',v)}catch(e){}
+  if(v==='mustang'){location.href='mustang/';return}
+  if(v===VK&&VEH_SET===v){showView('dash');return}
+  if(elm.t)await disconnect();location.href=location.pathname});
+$('btnVeh').onclick=()=>showView('garage');
+if(!VEHICLES[VEH_SET]||wantGarage)showView('garage');
+/* after connecting, read the VIN once and warn if it looks like a different vehicle */
+async function vehCheck(){if($('via').value==='sim')return;try{
+  const x=pick(parse(await send('0902',4000)),0x49);if(!x)return;
+  const vin=String.fromCharCode(...x.data.slice(3).filter(b=>b>=48&&b<=90));if(vin.length<11)return;clog('VIN '+vin);
+  const toyota=/^(5T|4T|JT)/.test(vin),ford=/^(1F|2F|3F)/.test(vin);let msg='';
+  if(VK==='tundra'&&ford)msg='This VIN ('+vin+') looks like a Ford. Switch to the Mustang version?';
+  else if(VK==='tundra'&&!toyota)msg='This VIN ('+vin+') isn\'t a Toyota. Readings on Toyota-only screens may be wrong. Pick the right vehicle?';
+  else if(VK!=='tundra'&&toyota)msg='This VIN ('+vin+') looks like your Toyota. Switch to the Tundra profile?';
+  else if(VK!=='tundra'&&ford)msg='This VIN ('+vin+') looks like a Ford. Switch to the Mustang version?';
+  if(msg){$('vehWarn').innerHTML=esc(msg)+' <button id="vehWarnGo">Choose vehicle</button>';$('vehWarn').style.display='';$('vehWarnGo').onclick=()=>showView('garage')}
+}catch(e){}}
 }
 </script>
 </body>
