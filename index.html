@@ -508,6 +508,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <pre id="dLive" style="display:none;margin-top:8px"></pre>
   </div>
   <div class="card" style="margin-top:14px">
+    <h2>Other vehicle probe (ATV, mower, motorcycle)</h2>
+    <p class="muted small">For a vehicle that isn't a car, like the CFMOTO CForce. It tries every CAN and K-line protocol the OBDLink CX supports, then a few <b>read-only</b> requests (OBD data, VIN, ECU ID, data blocks), and records every reply. It never sends anything that clears codes, changes settings or writes to the ECU. Key on, engine running, then tap Probe. When it's done, copy the log and send it to Claude.</p>
+    <div class="row"><button id="pbGo" class="pri">Probe this vehicle</button><button id="pbCopy">Copy log</button><span id="pbNote" class="muted small"></span></div>
+    <pre id="pbOut" style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
+  </div>
+  <div class="card" style="margin-top:14px">
     <h2>Automatic finders: transmission temperature and wheel speeds</h2>
     <h3>Transmission temperature (pan and torque converter)</h3>
     <p class="muted small">Tries every transmission-temperature request Toyota owners have published (Tacoma, 4Runner, Land Cruiser, GX) and keeps the ones that give a sensible answer on your truck. Run it with the engine running, ideally warmed up. Pan temp goes to the <b>Trans temp</b> tile and converter temp to the <b>Converter temp</b> tile. A result that exactly matches coolant is flagged, because it may be engine temperature instead.</p>
@@ -1727,6 +1733,36 @@ function renderM6(){const L=m6.last||(m6.hist.length?{t:m6.hist[m6.hist.length-1
 $('m6Read').onclick=()=>{if(!elm.t)return($('m6Note').textContent='Connect first (engine running).');m6ReadAll(false)};
 $('m6Copy').onclick=async()=>{const lines=['Tundra Mode 06 history (mid,tid,value,min,max,unit)'];for(const h of m6.hist.slice(-6)){lines.push('# '+new Date(h.t).toLocaleString());for(const a of h.recs)lines.push(`${midName(a[0])} | $${h2(a[1])} | ${a[2]} | ${a[3]} | ${a[4]} | ${a[5]}`)}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('m6Note').textContent='Copied. Paste it to Claude.'}catch(e){$('m6Note').textContent='Copy blocked by browser.'}};
+
+
+/* ---------- other-vehicle probe: read-only protocol and request sweep ---------- */
+const PB_PROTOS=[['6','CAN 11-bit 500k'],['8','CAN 11-bit 250k'],['7','CAN 29-bit 500k'],['9','CAN 29-bit 250k'],['5','KWP2000 fast init (K-line)'],['4','KWP2000 5-baud init (K-line)'],['3','ISO 9141-2 (K-line)']];
+// only read-type services: 01/09 OBD data, 3E tester present, 1A ECU id (KWP), 21 local data block (KWP), 22 data by id (UDS)
+const PB_CAN=[['7DF','0100'],['7DF','0902'],['7E0','3E00'],['7E0','1A90'],['7E0','2101'],['7E0','22F190'],['7E0','22F18C']];
+const PB_K=[[null,'0100'],[null,'0902'],['81 10 F1','3E'],['81 10 F1','1A90'],['81 10 F1','2101'],['81 11 F1','3E'],['81 11 F1','1A90'],['81 11 F1','2101'],['81 12 F1','1A90']];
+let pbLog=[];
+function pbAdd(s){pbLog.push(s);$('pbOut').textContent=pbLog.join('\n');$('pbOut').scrollTop=$('pbOut').scrollHeight}
+const pbAnswered=r=>r&&!/NO DATA|UNABLE|ERROR|TIMEOUT|BUS INIT|STOPPED|CAN ERROR|\?/i.test(r)&&/[0-9A-F]{2}/i.test(r);
+$('pbGo').onclick=async()=>{if(!elm.t)return($('pbNote').textContent='Connect the OBDLink first (Connect button at the top).');
+  pbLog=[];$('pbGo').disabled=true;$('pbNote').textContent='Probing… about 1–2 minutes.';
+  pbAdd('Probe '+new Date().toLocaleString()+' · adapter: '+(elm.t.name||'')+' · '+(await send('ATRV',2000)).replace(/\n/g,' '));
+  const hits=[];
+  try{await exclusive(async()=>{
+    for(const [sp,name] of PB_PROTOS){
+      pbAdd('\n== ATSP'+sp+' · '+name);await rawSend('ATSP'+sp);
+      const is29=sp==='7'||sp==='9';const list=sp>='6'?(is29?PB_CAN.map(([h,c])=>[h==='7DF'?'18DB33F1':'18DA10F1',c]).concat([['18DA11F1','3E00'],['18DA11F1','1A90']]):PB_CAN):PB_K;let any=false;
+      for(const [h,cmd] of list){
+        if(h){await rawSend('ATSH'+h.replace(/\s/g,''))}else await rawSend(sp>='6'?'ATSH7DF':'ATSH686AF1');
+        const r=await rawSend(cmd,5000);const ok=pbAnswered(r);if(ok){any=true;hits.push(name+' · '+(h||'default')+' · '+cmd)}
+        pbAdd((ok?'✔ ':'· ')+(h||'default')+' > '+cmd+'  →  '+r.replace(/\n/g,' | '));
+      }
+      const dp=await rawSend('ATDPN');pbAdd('protocol now: '+dp.replace(/\n/g,' '));
+    }
+    await rawSend('ATSP0');await rawSend('ATSH7DF');})}
+  catch(e){pbAdd('Stopped: '+e.message)}
+  pbAdd('\n== Summary: '+(hits.length?hits.length+' answers\n'+hits.join('\n'):'nothing answered. Check the cable pinout (12 V on pin 16, ground on 4/5, CAN on 6/14 or K-line on 7).'));
+  $('pbNote').textContent=hits.length?'Done. Something answered: copy the log and send it to Claude.':'Done. Nothing answered.';$('pbGo').disabled=false};
+$('pbCopy').onclick=async()=>{try{await navigator.clipboard.writeText(pbLog.join('\n'));$('pbNote').textContent='Copied.'}catch(e){$('pbNote').textContent='Copy blocked; long-press the log to select it.'}};
 
 /* ---------- transmission temperature finder ---------- */
 const TT_CANDS=[
