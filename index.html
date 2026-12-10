@@ -101,6 +101,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <button data-v="eco">Fuel saver</button>
   <button data-v="trip">Trip &amp; maintenance</button>
   <button data-v="man">Manual</button>
+  <button data-v="svc">Service</button>
   <button data-v="lab">Toyota PIDs</button>
   <button data-v="log">Log &amp; console</button>
   <button data-v="set">Settings</button>
@@ -375,6 +376,95 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <h2>Safety recalls (NHTSA)</h2>
     <div class="row"><input id="rcYear" value="2018" style="width:90px"><input id="rcModel" value="Tundra" style="width:140px"><button id="btnRecall">Check recalls</button></div>
     <div id="recalls" class="small"><p class="muted">Lists every recall NHTSA has on file for the model year. Whether your truck's recall was already done depends on its VIN: check it at nhtsa.gov/recalls or with a Toyota dealer.</p></div>
+  </div>
+</section>
+
+<section id="v-svc" class="view">
+  <div class="card">
+    <h2>Your truck</h2>
+    <table><tbody>
+      <tr><th>VIN</th><td>5TFAW5F10JX763449</td></tr>
+      <tr><th>Model</th><td>2018 Tundra Platinum/1794, 5.7L V8 flex-fuel (3UR-FBE), built in San Antonio, TX (NHTSA VIN decode)</td></tr>
+      <tr><th>Open recalls</th><td>None, checked Dec 9, 2026 on toyota.com/recall and nhtsa.gov/recalls. Neither site shows recalls that were already repaired, or support programs.</td></tr>
+      <tr><th>Toyota customer line</th><td><a href="tel:18003314331">1-800-331-4331</a> (Toyota Brand Engagement Center)</td></tr>
+      <tr><th>Nearest dealer service</th><td>Wesley Chapel Toyota, <a href="tel:18139738888">(813) 973-8888</a>, 5300 Eagleston Blvd</td></tr>
+    </tbody></table>
+    <div class="row"><a href="https://www.toyota.com/recall" target="_blank" rel="noopener"><button>Toyota recall lookup</button></a><a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener"><button>NHTSA recall lookup</button></a><button id="svcToMaint">Maintenance schedule</button></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>Fluids, capacities and specs</h2>
+    <p class="muted small">From the 2018 Tundra Owner's Manual, Specifications chapter (5.7L 3UR-FE / 3UR-FBE). Capacities are Toyota's "reference" amounts: fill close, then check the level.</p>
+    <div style="overflow-x:auto"><table><tbody>
+      <tr><th>Fuel</th><td>Unleaded gasoline, octane 87 (Research Octane Number 91) or higher, E85, or any blend of the two (flex-fuel). Not over 85% ethanol. Tank 26.4 gal (38.0 gal large tank). Toyota recommends Top Tier gas.</td></tr>
+      <tr><th>Engine oil</th><td><b>SAE 0W-20</b>, ILSAC GF-5. 5W-20 is OK only until the next change. <b>8.5 qt with filter</b> (7.9 qt without). Warm up, shut off, wait 5+ minutes, then check the dipstick.</td></tr>
+      <tr><th>Coolant</th><td>Toyota Super Long Life Coolant (or equivalent non-silicate, non-amine, non-nitrite, non-borate hybrid OAT). 11.4 qt without towing package, 12.4 qt with. Never plain water.</td></tr>
+      <tr><th>Spark plugs</th><td><b>DENSO SK20HR11</b> iridium, gap 0.043 in (1.1 mm). Do not adjust the gap.</td></tr>
+      <tr><th>Automatic transmission (AB60)</th><td><b>Toyota Genuine ATF WS only.</b> Total capacity (reference) 11.7 qt without towing package, 12.3 qt with. Set the level with the overflow plug at the check temperature (use <b>ATF level check</b> on the Dashboard).</td></tr>
+      <tr><th>Transfer case (4WD)</th><td>Toyota Genuine Transfer Gear Oil LF, SAE 75W. 1.6 qt.</td></tr>
+      <tr><th>Front differential (4WD)</th><td>Toyota Genuine Differential Gear Oil LT 75W-85 GL-5. 2.2 qt.</td></tr>
+      <tr><th>Rear differential</th><td>Same oil (LT 75W-85 GL-5). CrewMax 4WD 3.8 qt; CrewMax 2WD 4.0 qt; Double Cab standard bed 3.8 qt, long bed 4.0 qt.</td></tr>
+      <tr><th>Brake fluid</th><td>DOT 3 (FMVSS 116) or SAE J1703. Pad wear limit 0.04 in (1.0 mm).</td></tr>
+      <tr><th>Power steering</th><td>ATF DEXRON II or III.</td></tr>
+      <tr><th>Tires</th><td>Cold pressure: front 30 psi, rear 33 psi, spare 33 psi (all three tire sizes). Check your door-jamb label too.</td></tr>
+      <tr><th>Wheel nut torque</th><td>Aluminum wheels <b>97 ft-lb</b> (131 N·m); steel wheels 154 ft-lb (209 N·m).</td></tr>
+      <tr><th>Battery</th><td>Fully charged 12.6–12.8 V, half 12.2–12.4 V, discharged 11.8–12.0 V (engine and lights off 20 min). Charge at 5 A max.</td></tr>
+    </tbody></table></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>Procedures</h2>
+    <details><summary><b>ATF level check (overflow method)</b></summary>
+      <ol class="small">
+        <li>Truck level, engine idling in Park, A/C, radio and lights off.</li>
+        <li>Tap <b>ATF level check</b> on the Dashboard. It tells you (and speaks) when the fluid is in the check window.</li>
+        <li>In range: remove the overflow plug and let it trickle down to drips. If nothing comes out, add ATF WS at the refill hole until it trickles.</li>
+        <li>Reinstall the overflow plug with a new gasket.</li>
+      </ol>
+      <p class="muted small">Window 99–111°F (37–44°C) for the 3UR-FE AB60F, from Toyota T-SB-0129-08. 2007 Tundras used 115–133°F (TC009-07), so ignore guides for that year.</p>
+    </details>
+    <details><summary><b>Fuel Density Learning Value Reset (flex-fuel ethanol reset)</b></summary>
+      <p class="small">Use this when the app's <b>Ethanol (ECU estimate)</b> tile reads 15% or more while you're running regular gas (E0–E10). That's the threshold in Toyota T-SB-0166-19.</p>
+      <ol class="small">
+        <li>Warm the engine up first. Toyota's manual says the engine starts easier afterward if the coolant is around 122°F (50°C) when you reset.</li>
+        <li>Ignition ON, engine off. In Techstream (or a scan tool with Toyota special functions): Powertrain › Engine and ECT › Utility › <b>Fuel Density Learning Value Reset</b>.</li>
+        <li>Turn the ignition off for at least 30 seconds, then ON again. The data item "Alcohol Density Learning" should read <b>Incomplete</b>.</li>
+        <li><b>Add fuel right away, before starting the engine.</b> The bulletin adds 3 gallons. The ECM only starts relearning after it sees a refuel.</li>
+        <li>Drive, then check the Ethanol tile. It should settle near what's actually in the tank (about 10% or less on pump gas).</li>
+      </ol>
+      <p class="muted small">Disconnecting the battery or pulling fuses does <b>not</b> reset this value (T-SB-0166-19). Scan tools that list this function for Toyota include Launch CRP919E, Autel (MS908CV, MS909, Ultra), Xtool and OTOFIX. Confirm by VIN before buying.</p>
+    </details>
+    <details><summary><b>Engine oil and filter change</b></summary>
+      <ol class="small">
+        <li>0W-20 ILSAC GF-5, about 8.5 qt with a new filter.</li>
+        <li>Fill a little short, start it, shut it off, wait 5+ minutes, then top up to the full mark on the dipstick.</li>
+        <li>Interval: every 5,000 mi or 6 months. If more than half your fuel is E85, every 2,500 mi or 3 months (Warranty &amp; Maintenance Guide).</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>Key Toyota bulletins and programs for your truck</h2>
+    <div class="tile" style="margin:6px 0"><div class="k">T-SB-0166-19 · Flex-fuel extended crank / P0171, P0172, P0174, P0175, P1604</div>
+      <div class="small">Applies to 2009–2019 Tundra flex-fuel. If fuel trims are −10% or lower and/or the ethanol estimate is 15%+ on E0–E10, Toyota reflashes the ECM, <b>replaces the fuel pump assembly</b>, resets the learned values and adds 3 gal of fuel (2.2 hr labor). Covered under the Federal Emission Warranty for 8 years/80,000 miles. Your truck is past 80,000 miles.</div>
+      <div class="row"><a href="https://static.nhtsa.gov/odi/tsbs/2020/MC-10171454-9999.pdf" target="_blank" rel="noopener"><button>Open bulletin (PDF)</button></a></div></div>
+    <div class="tile" style="margin:6px 0"><div class="k">Customer Support Program 23TE05 · Denso low-pressure fuel pump</div>
+      <div class="small">Covers 2018–2020 Tundra. Toyota replaces a defective low-pressure fuel pump for 15 years from first use, <b>any mileage</b>. Only applies if the truck wasn't already in a fuel pump recall or campaign, and the dealer has to verify the defect.</div>
+      <div class="row"><a href="https://static.nhtsa.gov/odi/tsbs/2023/MC-10235218-9999.pdf" target="_blank" rel="noopener"><button>Open program notice (PDF)</button></a></div></div>
+    <div class="tile" style="margin:6px 0"><div class="k">Safety Recall 20TA02 / 20TB02 (NHTSA 20V-012) · Fuel pump may fail</div>
+      <div class="small">Covered 2018–2019 Tundras built in a set date range. The dealer replaces the low-pressure fuel pump. Your VIN shows no open recall; ask a dealer whether it was done or the truck was never included.</div></div>
+    <div class="tile" style="margin:6px 0"><div class="k">T-SB-0129-08 · ATF level inspection temperatures</div>
+      <div class="small">Sets the AB60F (3UR-FE) ATF check window at 99–111°F (37–44°C).</div>
+      <div class="row"><a href="https://top4runners.com/ja/2007/transfluid/T-SB-0129-08.pdf" target="_blank" rel="noopener"><button>Open bulletin (PDF)</button></a></div></div>
+    <p class="small"><b>Recalls on file for the 2018 Tundra CrewMax 4WD (NHTSA):</b> 21E-103 steering · 21V-920 steering · 21V-688 exterior lighting/electrical · 20V-410 exterior lighting/electrical · 20V-012 fuel system (fuel pump) · 18V-711 equipment · 18V-685 electrical/air bags · 18V-122 stability control · 17V-831 equipment. Not every one applies to every truck. For full details, tap <b>Check recalls</b> on the Manual tab.</p>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>All Toyota service bulletins (NHTSA)</h2>
+    <p class="muted small">NHTSA lists over 200 Toyota technical bulletins and communications for the 2018 Tundra CrewMax 4WD. This loads the current list from NHTSA and saves it on this device.</p>
+    <div class="row"><button id="tsbLoad" class="pri">Load bulletins</button><input id="tsbQ" placeholder="Search (e.g. fuel, ATF, P0171)" style="flex:1;min-width:160px"><select id="tsbComp"><option value="">All systems</option></select></div>
+    <p id="tsbNote" class="muted small"></p>
+    <div id="tsbList"></div>
   </div>
 </section>
 
@@ -1145,6 +1235,27 @@ $('btnRecall').onclick=async()=>{const y=$('rcYear').value.trim(),m=$('rcModel')
     $('recalls').innerHTML=`<p><b>${list.length} recall${list.length===1?'':'s'}</b> on file for ${esc(y)} Toyota ${esc(m)}. Not every one applies to every truck; check your VIN at nhtsa.gov/recalls.</p>`+list.map(x=>`<div class="tile" style="margin:6px 0"><div class="k">${esc(x.NHTSACampaignNumber||'')} · ${esc(x.ReportReceivedDate||'')} · ${esc(x.Component||'')}</div><div>${esc(x.Summary||'')}</div>${x.Remedy?`<div class="muted small" style="margin-top:4px">Remedy: ${esc(x.Remedy)}</div>`:''}</div>`).join('')}
   catch(e){$('recalls').innerHTML='<p>Couldn\'t reach NHTSA from here. This lookup works when the app runs as a saved file in Chrome or Edge with internet. You can also check at nhtsa.gov/recalls.</p>'}};
 manLoad();
+
+/* ---------- Service tab: live Toyota bulletin list from NHTSA ---------- */
+let tsbData=store.get('tsbList',null);
+const TSB_URL='https://api.nhtsa.gov/vehicles/10342/details?data=manufacturercommunications&productDetail=minimal&name=';
+const NHTSA_VEH='https://www.nhtsa.gov/vehicle/2018/TOYOTA/TUNDRA/PU%25252FCC/4WD';
+function renderTsb(){
+  if(!tsbData||!tsbData.list){$('tsbNote').textContent='Not loaded yet.';return}
+  const comps=[...new Set(tsbData.list.flatMap(x=>x.c.split(' / ')).filter(Boolean))].sort();
+  const sel=$('tsbComp'),cur=sel.value;sel.innerHTML='<option value="">All systems</option>'+comps.map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
+  const q=$('tsbQ').value.trim().toLowerCase(),cf=sel.value;
+  const list=tsbData.list.filter(x=>(!cf||x.c.split(' / ').includes(cf))&&(!q||(x.no+' '+x.c+' '+x.s).toLowerCase().includes(q)));
+  $('tsbNote').textContent=`${list.length} of ${tsbData.list.length} bulletins · loaded ${new Date(tsbData.at).toLocaleDateString()}`;
+  $('tsbList').innerHTML=list.slice(0,300).map(x=>`<div class="tile" style="margin:6px 0"><div class="k">${esc(x.no||'(no number)')} · ${esc(x.d)} · ${esc(x.c)}</div><details><summary class="small" style="cursor:pointer">${esc(x.s.slice(0,140))}${x.s.length>140?'…':''}</summary><div class="small" style="margin-top:4px">${esc(x.s)}</div></details><div class="row"><a href="https://www.google.com/search?q=${encodeURIComponent('"MC-'+x.id+'-9999"')}" target="_blank" rel="noopener"><button>Find the PDF</button></a><a href="${NHTSA_VEH}" target="_blank" rel="noopener"><button>NHTSA page</button></a><span class="muted small">NHTSA ID ${x.id}</span></div></div>`).join('')}
+$('tsbLoad').onclick=async()=>{$('tsbNote').textContent='Asking NHTSA…';
+  try{const r=await fetch(TSB_URL);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+    const mc=(((j.results||[])[0]||{}).safetyIssues||{}).manufacturerCommunications||[];if(!mc.length)throw new Error('empty list');
+    tsbData={at:Date.now(),list:mc.map(x=>({no:x.manufacturerCommunicationNumber||'',id:x.nhtsaIdNumber,d:(x.communicationDate||'').slice(0,10),c:(x.components||[]).map(c=>c.name).join(' / '),s:(x.summary||x.subject||'').replace(/\s+/g,' ').trim()}))};
+    store.set('tsbList',tsbData);renderTsb()}
+  catch(e){$('tsbNote').innerHTML=`Couldn't load from NHTSA (${esc(e.message)}). Open the list on NHTSA's site instead: <a href="${NHTSA_VEH}" target="_blank" rel="noopener">2018 Tundra CrewMax 4WD › Manufacturer Communications</a>.`}};
+$('tsbQ').oninput=renderTsb;$('tsbComp').onchange=renderTsb;$('svcToMaint').onclick=()=>showView('trip');
+renderTsb();
 
 /* ---------- truck view: drive mode, rolling wheels, steering, tire pressures ---------- */
 let drive=store.get('drive','2WD');
