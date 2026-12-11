@@ -168,8 +168,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="card gauge"><svg id="gRpm" viewBox="0 0 300 190" role="img" aria-label="Engine RPM"></svg></div>
       <div class="card gauge"><svg id="gSpd" viewBox="0 0 300 190" role="img" aria-label="Vehicle speed"></svg></div>
     </div>
-    <div class="card mid" style="display:flex;flex-direction:column;gap:8px" data-veh="tundra">
-      <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Truck</h2>
+    <div class="card mid" id="carCard" style="display:flex;flex-direction:column;gap:8px" data-veh="tundra civic is350">
+      <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0" id="carH">Truck</h2>
         <div class="seg" id="drvSeg" role="group" aria-label="Drive mode"><button data-d="2WD">2WD</button><button data-d="4H">4H</button><button data-d="4L">4L</button></div></div>
       <svg id="truck" viewBox="0 0 420 500" style="width:100%;max-height:560px" role="img" aria-label="Top view of the truck with tire pressures">
         <defs>
@@ -522,7 +522,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </section>
 
 <section id="v-lab" class="view">
-  <div class="card" data-veh="tundra">
+  <div class="card" data-veh="tundra is350">
     <h2>Toyota-specific data: transmission temp, tire pressure, steering angle</h2>
     <p class="muted small">These live in Toyota's own modules, not standard OBD2. The presets come from owners of other Toyotas (Tacoma, 4Runner, Prius, GX) and are <b>not verified on a 2018 Tundra</b>. Test each one with the engine running and compare against something you trust: trans temp should sit near coolant temp once warm, tire pressure should match your dash or a gauge, and steering should read 0 with the wheel straight. Then pin it.</p>
     <div class="form">
@@ -676,8 +676,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const VEHICLES={
   tundra:{name:'2018 Tundra',title:'Tundra',noun:'truck',tabs:null,tilesHide:[],tid:'tundra',vin:/^5T/,
     maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]},
-  civic:{name:'2020 Civic',title:'Civic',noun:'car',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'civic',vin:/^(1HG|2HG|19X|SHH)/},
-  is350:{name:'2024 IS350',title:'IS350',noun:'car',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'is350',vin:/^JTH/},
+  civic:{name:'2020 Civic',title:'Civic',noun:'car',car:true,drives:['FWD'],tpms:'indirect',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'civic',vin:/^(1HG|2HG|19X|SHH)/},
+  is350:{name:'2024 IS350',title:'IS350',noun:'car',car:true,drives:['RWD','AWD'],tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Lexus PIDs',tilesHide:['TT','TT2','GEAR'],tid:'is350',vin:/^JTH/},
   atv:{name:'CForce 500',title:'CForce',noun:'ATV',tabs:['dash','diag','trip','man','svc','lab','log','set'],lab:'ATV probe',tilesHide:['TT','TT2','GEAR','MPG'],tid:'quad',hours:true,
     maint:[{n:'Engine oil & filter'},{n:'Air filter'},{n:'Spark plug'},{n:'Coolant'},{n:'Front differential oil'},{n:'Rear gear case oil'},{n:'CVT belt inspection'},{n:'Brake fluid'},{n:'Valve clearance'},{n:'Grease fittings'}]},
   zeroturn:{name:'Zero turn',title:'Zero turn',noun:'mower',tabs:['trip','svc','man'],tilesHide:[],tid:'zeroturn',hours:true,noMiles:true,noObd:true},
@@ -1605,10 +1605,22 @@ $('tsbQ').oninput=renderTsb;$('tsbComp').onchange=renderTsb;$('svcToMaint').oncl
 renderTsb();
 
 /* ---------- truck view: drive mode, rolling wheels, steering, tire pressures ---------- */
-let drive=store.get('drive','2WD');
+const SEDAN_SVG=`<path d="M150 50 Q152 24 182 20 L238 20 Q268 24 270 50 L278 130 L280 300 L278 420 Q276 470 240 480 L180 480 Q144 470 142 420 L140 300 L142 130 Z" fill="url(#gBody)" stroke="#0b0f14" stroke-width="2"/><path d="M140 86 Q130 121 140 156 M280 86 Q290 121 280 156 M140 350 Q130 385 140 420 M280 350 Q290 385 280 420" fill="none" stroke="#202831" stroke-width="10" stroke-linecap="round"/><rect x="186" y="22" width="48" height="9" rx="4" fill="#0e1319" stroke="#6b7684" stroke-width="1.2"/><path d="M150 38 L178 30 L178 42 L152 48 Z M270 38 L242 30 L242 42 L268 48 Z" fill="#cfe9ff" opacity=".85"/><path d="M176 64 L170 150 M244 64 L250 150 M210 40 L210 150" stroke="#5d6b7c" stroke-width="1.3" opacity=".6"/><path d="M150 160 L270 160 L258 208 L162 208 Z" fill="url(#gGlass)" stroke="#0b0f14"/><path d="M160 164 L214 164 L196 204 L166 204 Z" fill="#7fe6ff" opacity=".12"/><rect x="158" y="208" width="104" height="118" rx="14" fill="#384555" stroke="#0b0f14"/><path d="M146 170 L122 162 L122 178 L146 184 Z M274 170 L298 162 L298 178 L274 184 Z" fill="#323d4b" stroke="#0b0f14"/><path d="M162 326 L258 326 L268 364 L152 364 Z" fill="url(#gGlass)" stroke="#0b0f14"/><path d="M152 366 L268 366 L264 440 Q260 464 236 468 L184 468 Q160 464 156 440 Z" fill="#334050" stroke="#0b0f14"/><path d="M150 450 L180 456 L180 466 L152 462 Z M270 450 L240 456 L240 466 L268 462 Z" fill="#ff4d4d" opacity=".8"/>`;
+function carSetup(){
+  $('carH').textContent=VK==='civic'?'Civic':'IS 350';
+  $('truck').setAttribute('aria-label',VP.tpms==='indirect'?'Top view of the car':'Top view of the car with tire pressures');
+  $('tvDraw').innerHTML=SEDAN_SVG;$('lowTag').setAttribute('opacity',0);
+  $('drvSeg').innerHTML=VP.drives.map(d=>`<button data-d="${d}">${d}</button>`).join('');setDrive(drive);
+  $('tvBox').querySelector('summary').textContent='Top-view photo of your car';
+  $('whlTxt').textContent=wheelText();
+  if(VP.tpms==='indirect'){['tpFL','tpFR','tpRL','tpRR'].forEach(id=>$(id).style.display='none');
+    $('truckNote').textContent='No per-tire pressures on the 2020 Civic: its tire pressure warning is indirect, using wheel speeds instead of sensors in the tires. Check pressures with a gauge against the door-jamb label.'}
+  else $('truckNote').textContent='Tire pressures appear once you pin them on the Lexus PIDs tab. This IS 350 has a sensor in each tire; the module reports them as ID1–ID4, so match each reading to a corner once. Steering angle and wheel speeds also need pinning.'}
+
+let drive=store.get('drive',VP.drives?VP.drives[0]:'2WD');if(VP.drives&&!VP.drives.includes(drive))drive=VP.drives[0];
 let drvAuto=false;
 function setDrive(d,auto){if(auto&&d===drive&&drvAuto)return;drvAuto=!!auto;drive=d;store.set('drive',d);const ds=$('drvSrc');if(ds)ds.textContent=auto?d+' · read from truck':d+' · set by tap';document.querySelectorAll('#drvSeg button').forEach(b=>b.classList.toggle('act',b.dataset.d===d));
-  ['wFL','wFR'].forEach(id=>$(id).classList.toggle('drv',d!=='2WD'));['wRL','wRR'].forEach(id=>$(id).classList.add('drv'));$('lowTag').setAttribute('opacity',d==='4L'?1:0)}
+  ['wFL','wFR'].forEach(id=>$(id).classList.toggle('drv',['4H','4L','FWD','AWD'].includes(d)));['wRL','wRR'].forEach(id=>$(id).classList.toggle('drv',d!=='FWD'));$('lowTag').setAttribute('opacity',d==='4L'?1:0)}
 $('drvSeg').onclick=e=>{const d=e.target.dataset.d;if(d)setDrive(d)};setDrive(drive);
 function roadAngle(){const sw=live.STEER;if(sw==null||Date.now()-liveT.STEER>5000)return null;return(cfg.steerFlip==='1'?-1:1)*sw/(cfg.ratio||18.1)}
 function renderTruck(){
@@ -1618,7 +1630,7 @@ function renderTruck(){
     const low=v!=null&&cfg.tireLow>0&&v<cfg.tireLow;t.setAttribute('fill',low?'#ff5a5f':'#eef2f6');box.setAttribute('stroke',low?'#ff5a5f':'rgba(255,255,255,.12)')}
   const ra=roadAngle();$('steerTxt').textContent=ra==null?'—':`${Math.abs(ra).toFixed(1)}° ${ra>0.3?'right':ra<-0.3?'left':'straight'}`;
   $('steerWTxt').textContent=ra==null?'—':`${Math.round(Math.abs(live.STEER))}° ${live.STEER*(cfg.steerFlip==='1'?-1:1)>2?'right':live.STEER*(cfg.steerFlip==='1'?-1:1)<-2?'left':''}`;
-  $('truckNote').style.display=Object.keys(slots).some(k=>['FL','FR','RL','RR','STEER'].includes(k))?'none':''}
+  $('truckNote').style.display=VP.tpms!=='indirect'&&Object.keys(slots).some(k=>['FL','FR','RL','RR','STEER'].includes(k))?'none':''}
 /* ---------- incline meter: device motion sensor + OBD acceleration compensation ---------- */
 const MOUNT={up:[0,0,-1],flat:[0,1,0]};const K=isIOSdev()?-1:1;
 function isIOSdev(){return/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
@@ -1728,6 +1740,7 @@ $('phDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('_
 loadPhoto();
 
 /* ---------- your own top-view photo ---------- */
+const TV_KEY=VK==='tundra'?'__truck_top':'__top_'+VK;
 let tvURL=null,tvNat=null;const tvCfg=Object.assign({rot:0,s:100,x:0,y:0,wheels:true},store.get('tvCfg',{}));
 $('tvRot').value=tvCfg.rot;$('tvS').value=tvCfg.s;$('tvX').value=tvCfg.x;$('tvY').value=tvCfg.y;$('tvW').checked=tvCfg.wheels;
 function tvApply(){const img=$('tvImg'),g=$('tvPhotoG'),svg=$('truck');const has=!!tvNat;g.style.display=has?'':'none';$('tvDraw').style.display=has?'none':'';
@@ -1735,14 +1748,14 @@ function tvApply(){const img=$('tvImg'),g=$('tvPhotoG'),svg=$('truck');const has
     const W=tvNat.w*k,H=tvNat.h*k;img.setAttribute('x',-W/2);img.setAttribute('y',-H/2);img.setAttribute('width',W);img.setAttribute('height',H);
     g.setAttribute('transform',`translate(${210+ +tvCfg.x} ${253+ +tvCfg.y}) rotate(${rot}) scale(${tvCfg.s/100})`)}
   const wheels=['wFL','wFR','wRL','wRR'].map($);const anchor=(has&&tvCfg.wheels)?g.nextSibling:$('tvDraw');for(const w of wheels)svg.insertBefore(w,anchor)}
-async function tvLoad(){try{const f=await idb.op('files','readonly',s=>s.get('__truck_top'));if(!f){tvNat=null;tvApply();return}
+async function tvLoad(){try{const f=await idb.op('files','readonly',s=>s.get(TV_KEY));if(!f){tvNat=null;tvApply();return}
   if(tvURL)URL.revokeObjectURL(tvURL);tvURL=URL.createObjectURL(f.blob);const im=new Image();im.onload=()=>{tvNat={w:im.naturalWidth,h:im.naturalHeight};$('tvImg').setAttribute('href',tvURL);tvApply()};im.src=tvURL}catch(e){}}
 const tvSave=()=>{store.set('tvCfg',tvCfg);tvApply()};
-$('tvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:'__truck_top',name:f.name,blob:f}));Object.assign(tvCfg,{s:100,x:0,y:0});$('tvS').value=100;$('tvX').value=0;$('tvY').value=0;store.set('tvCfg',tvCfg);tvLoad()}catch(err){}};
+$('tvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:TV_KEY,name:f.name,blob:f}));Object.assign(tvCfg,{s:100,x:0,y:0});$('tvS').value=100;$('tvX').value=0;$('tvY').value=0;store.set('tvCfg',tvCfg);tvLoad()}catch(err){}};
 $('tvRot').onchange=e=>{tvCfg.rot=+e.target.value;tvSave()};
 for(const[id,k]of[['tvS','s'],['tvX','x'],['tvY','y']])$(id).oninput=e=>{tvCfg[k]=+e.target.value;tvSave()};
 $('tvW').onchange=e=>{tvCfg.wheels=e.target.checked;tvSave()};
-$('tvDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('__truck_top'))}catch(e){}tvNat=null;tvApply()};
+$('tvDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete(TV_KEY))}catch(e){}tvNat=null;tvApply()};
 tvLoad();
 
 /* ---------- automatic calibration of the truck's tilt sensor against this phone ---------- */
@@ -2158,7 +2171,7 @@ $('wsGo').onclick=()=>{if(!elm.t)return($('wsNote').textContent='Connect first.'
 $('wsStop').onclick=()=>{if(ws.on)wsFinish()};
 $('wsForget').onclick=()=>{wsCfg=null;store.set('wheels',null);for(let i=0;i<4;i++)delete live['W'+i];renderWs()};
 $('wsOrder').onchange=e=>{if(wsCfg){wsCfg.order=e.target.value;store.set('wheels',wsCfg)}};
-function wheelText(){if(!wsCfg)return'learn on Toyota PIDs tab';const us=cfg.units==='us',names=wsNames();const vals=wsCfg.list.map((p,i)=>live['W'+i]!=null&&Date.now()-(liveT['W'+i]||0)<5000?live['W'+i]:null);
+function wheelText(){if(!wsCfg)return VK==='civic'?'not available':VK==='is350'?'learn on Lexus PIDs tab':'learn on Toyota PIDs tab';const us=cfg.units==='us',names=wsNames();const vals=wsCfg.list.map((p,i)=>live['W'+i]!=null&&Date.now()-(liveT['W'+i]||0)<5000?live['W'+i]:null);
   if(vals.every(v=>v==null))return'—';const shown=vals.map((v,i)=>`${names[i]||'W'+(i+1)} ${v==null?'—':Math.round(us?v*KM2MI:v)}`).join(' · ');
   const ok=vals.filter(v=>v!=null).sort((a,b)=>a-b);const med=ok[Math.floor(ok.length/2)];const steer=live.STEER!=null?Math.abs(live.STEER):0;
   const odd=med>16&&steer<30&&vals.some(v=>v!=null&&Math.abs(v/med-1)>0.08);return shown+(odd?' ⚠ one wheel differs (slip or low tire)':'')}
@@ -2268,7 +2281,7 @@ function applyVehicle(){
   $('appTitle').innerHTML=esc(VP.title)+' <span>'+(VP.noObd?'Service':'OBD')+'</span>';document.title=VP.title+(VP.noObd?' Service':' OBD');
   $('btnVeh').textContent=VEHICLES[VEH_SET]?VP.name+' ▾':'Choose vehicle ▾';
   $('via').querySelector('[value=sim]').textContent='Simulator (no '+VP.noun+')';
-  document.querySelector('.dash').classList.toggle('nomid',VK!=='tundra');
+  document.querySelector('.dash').classList.toggle('nomid',VK!=='tundra'&&!VP.car);if(VP.car)carSetup();
   if(VK!=='tundra'){$('simTag').textContent='SIMULATION, not real '+VP.noun+' data';$('dashNote').textContent='Tiles show "—" until the '+VP.noun+' reports that value. Values it doesn\'t support stay grey.';
     const pc=$('pbCard');pc.parentNode.insertBefore(pc,pc.parentNode.firstElementChild);pc.style.marginTop='0'}
   if(VP.noObd){['via','btnConn','btnHud','simTag'].forEach(id=>$(id).classList.add('vh-hide'));document.querySelector('header .st').classList.add('vh-hide');$('tripGrid').classList.add('vh-hide')}
