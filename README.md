@@ -16,3 +16,5 @@ A separate app for the Mustang lives in the `mustang/` folder:
 https://woodser1765-lab.github.io/tundra-odb/mustang/
 
 It keeps its own settings, logs and manuals, separate from the Tundra app.
+
+Syncs with the Garage Maintenance Tracker through the private garage-data repo (Trip & maintenance → Set up sync).
