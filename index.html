@@ -560,6 +560,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div id="dDiff" style="overflow-x:auto"></div>
     <pre id="dLive" style="display:none;margin-top:8px"></pre>
   </div>
+  <div class="card" style="margin-top:14px" id="busCard" data-veh="tundra is350">
+    <h2>Bus listener (read-only): is the radar on this port?</h2>
+    <p class="muted small">The OBDLink only <b>listens</b> here. It sends no requests to the truck and doesn't acknowledge messages, so it can't change anything. It records every message it hears on the OBD port and shows which ones change. Live tiles pause while it runs.</p>
+    <p class="muted small"><b>How to test:</b> have a passenger run it. Tap <b>Start listening</b> while following another car. Tap <b>Mark</b> with a label each time something changes: "close" when the gap is short, "far" when it opens up, "no car" with the lane clear, "cruise on", "cruise off". Then tap <b>Stop</b>, <b>Compare marks</b>, and <b>Copy summary</b> for Claude.</p>
+    <div class="row"><button id="busGo" class="pri">Start listening</button><button id="busStop" disabled>Stop</button>
+      <input id="busLbl" placeholder="Mark label, e.g. close" style="max-width:170px"><button id="busMark" disabled>Mark</button></div>
+    <div class="row"><input id="busFlt" placeholder="Only IDs (optional), e.g. 2E4 or 2XX" style="max-width:260px"><button id="busCmp">Compare marks</button><button id="busCopy">Copy summary</button><button id="busCsv">Save raw CSV</button></div>
+    <div id="busNote" class="muted small"></div>
+    <div id="busCmpOut" class="small" style="overflow-x:auto"></div>
+    <div id="busTbl" style="overflow-x:auto;max-height:380px;overflow-y:auto"></div>
+  </div>
   <div class="card" style="margin-top:14px" id="pbCard">
     <h2>Other vehicle probe (ATV, mower, motorcycle)</h2>
     <p class="muted small">For a vehicle that isn't a car, like the CFMOTO CForce. It tries every CAN and K-line protocol the OBDLink CX supports, then a few <b>read-only</b> requests (OBD data, VIN, ECU ID, data blocks), and records every reply. It never sends anything that clears codes, changes settings or writes to the ECU. Key on, engine running, then tap Probe. When it's done, copy the log and send it to Claude.</p>
@@ -738,7 +749,12 @@ class SerT{
 /* Simulator: pretends to be an ELM327 on a warm-ish 5.7L truck */
 class SimT{
   async open(onData){this.cb=onData;this.t0=Date.now();this.name='Simulator';this.hdr='7DF'}
-  async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
+  async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');
+    if(this.monT){clearInterval(this.monT);this.monT=null;setTimeout(()=>this.cb('\r>'),20);return}
+    if(cmd==='STMA'||cmd==='ATMA'){let k=0;this.monT=setInterval(()=>{const st=this.state(),sp=Math.round(st.kph*100),g=Math.round((window.__simGap??40)*16);k++;
+        const fr=['0B4 00 00 00 00 '+h2(sp>>8)+' '+h2(sp&255)+' 00 '+h2(k&255),'2C1 '+h2(Math.round(st.rpm)>>8)+' '+h2(Math.round(st.rpm)&255)+' 00 00 00 00 00 00','3B7 00 00 00 00 00 00 00 00'];
+        if(k%2)fr.push('2E6 '+h2(g>>8)+' '+h2(g&255)+' 7F 00 00 00 00 '+h2(k&255));this.cb(fr.join('\r')+'\r')},50);return}
+    setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
   async close(){}
   state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;
     if(window.__simOff)return{t,kph:0,rpm:0,cool:24,maf:0,load:0,trans:24,volt:12.55+Math.random()*0.02};
@@ -751,7 +767,8 @@ class SimT{
     const out=[];const L=bytes.length;out.push(ecu+' '+[0x10|(L>>8),L&255,...bytes.slice(0,6)].map(h2).join(' '));
     let i=6,sn=1;while(i<L){out.push(ecu+' '+[0x20|(sn&15),...bytes.slice(i,i+7)].map(h2).join(' '));i+=7;sn++}return out.join('\r')}
   reply(c){
-    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
+    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c==='ATCRA'||c.startsWith('ATCRA'))return'OK';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
+    if(c==='STI')return'STN2255 v5.6.19 (SIM)';
     const s=this.state(),r=Math.round;
     const m=c.slice(0,2),p=c.slice(2,4);
     if(m==='01'&&c.length>4){const out=[0x41];for(let i=2;i+1<c.length;i+=2){const one=this.reply('01'+c.slice(i,i+2));if(/NO DATA/.test(one))continue;const b=one.split('\r').map(l=>l.split(' ').slice(1).map(x=>parseInt(x,16)));
@@ -800,7 +817,7 @@ const h2=n=>n.toString(16).toUpperCase().padStart(2,'0');
 
 /* ---------- ELM327 ---------- */
 const elm={t:null,buf:'',wait:null,q:Promise.resolve(),busy:false};
-function onData(s){elm.buf+=s;if(elm.buf.includes('>')){const r=elm.buf.slice(0,elm.buf.indexOf('>'));elm.buf=elm.buf.slice(elm.buf.indexOf('>')+1);if(elm.wait){const w=elm.wait;elm.wait=null;w(r)}}}
+function onData(s){elm.buf+=s;if(elm.mon){let i;while((i=elm.buf.search(/[\r\n]/))>=0){const l=elm.buf.slice(0,i).trim();elm.buf=elm.buf.slice(i+1);if(l&&l!=='>')elm.mon(l)}if(!elm.buf.includes('>'))return}if(elm.buf.includes('>')){const r=elm.buf.slice(0,elm.buf.indexOf('>'));elm.buf=elm.buf.slice(elm.buf.indexOf('>')+1);if(elm.wait){const w=elm.wait;elm.wait=null;w(r)}}}
 function rawSend(cmd,ms=2500){return new Promise(async(res)=>{
     if(!elm.t)return res('');
     const to=setTimeout(()=>{if(elm.wait){elm.wait=null;clog('!! timeout '+cmd);res('TIMEOUT')}},ms);
@@ -2109,6 +2126,65 @@ $('pbGo').onclick=async()=>{if(!elm.t)return($('pbNote').textContent='Connect th
   pbAdd('\n== Summary: '+(hits.length?hits.length+' answers\n'+hits.join('\n'):'nothing answered. Check the cable pinout (12 V on pin 16, ground on 4/5, CAN on 6/14 or K-line on 7).'));
   $('pbNote').textContent=hits.length?'Done. Something answered: copy the log and send it to Claude.':'Done. Nothing answered.';$('pbGo').disabled=false};
 $('pbCopy').onclick=async()=>{try{await navigator.clipboard.writeText(pbLog.join('\n'));$('pbNote').textContent='Copied.'}catch(e){$('pbNote').textContent='Copy blocked; long-press the log to select it.'}};
+
+
+/* ---------- bus listener: passive CAN monitor (STMA/ATMA), never transmits requests to the vehicle ---------- */
+const bus={on:false,ids:{},raw:[],marks:[],t0:0,n:0,stop:null,ovf:0};
+const BUS_RAW_MAX=300000;
+function busLine(l){if(!bus.on)return;
+  if(/BUFFER FULL|OUT OF MEMORY/i.test(l)){bus.ovf++;return}
+  const m=l.match(/^([0-9A-F]{3}|[0-9A-F]{8})\s+((?:[0-9A-F]{2}\s*){0,8})$/i);if(!m)return;
+  const id=m[1].toUpperCase(),b=m[2].trim()?m[2].trim().split(/\s+/).map(x=>parseInt(x,16)):[];const t=Date.now()-bus.t0;bus.n++;
+  let r=bus.ids[id];if(!r)r=bus.ids[id]={n:0,first:t,last:t,b:b.slice(),ch:new Array(8).fill(0),mn:b.slice(),mx:b.slice(),len:b.length};
+  r.n++;r.last=t;b.forEach((v,i)=>{if(r.b[i]!==undefined&&r.b[i]!==v)r.ch[i]++;r.mn[i]=Math.min(r.mn[i]??v,v);r.mx[i]=Math.max(r.mx[i]??v,v)});r.b=b;r.len=b.length;
+  if(bus.raw.length<BUS_RAW_MAX)bus.raw.push([t,id,b])}
+function busRender(){const ids=Object.keys(bus.ids).sort((a,b)=>parseInt(a,16)-parseInt(b,16));const el=(Date.now()-bus.t0)/1000;
+  $('busNote').textContent=bus.on?`Listening ${el.toFixed(0)} s · ${bus.n} messages · ${ids.length} IDs`+(bus.ovf?` · adapter buffer overflowed ${bus.ovf}× (try an ID filter)`:'')+(bus.marks.length?` · ${bus.marks.length} marks`:''):$('busNote').textContent;
+  if(!ids.length){$('busTbl').innerHTML=bus.on?'<p class="muted small">Nothing heard yet…</p>':'';return}
+  const dur=Math.max(0.5,(bus.on?el:(bus.stopT-bus.t0)/1000));
+  $('busTbl').innerHTML='<table><thead><tr><th>ID</th><th>Hz</th><th>Bytes (changing ones bold)</th></tr></thead><tbody>'+ids.map(id=>{const r=bus.ids[id];
+    return `<tr><td>${id}</td><td>${(r.n/dur).toFixed(1)}</td><td style="font-family:monospace">${r.b.map((v,i)=>r.ch[i]?`<b style="color:var(--acc,#f90)">${h2(v)}</b>`:h2(v)).join(' ')}</td></tr>`}).join('')+'</tbody></table>'}
+async function busRestore(){for(const c of['ATCAF1','ATCRA','ATSP0','ATSH7DF'])await rawSend(c,1500)}
+$('busGo').onclick=async()=>{if(!elm.t)return($('busNote').textContent='Connect the OBDLink first (Connect button at the top).');if(bus.on)return;
+  Object.assign(bus,{ids:{},raw:[],marks:[],n:0,ovf:0,t0:Date.now(),on:true});$('busCmpOut').innerHTML='';$('busGo').disabled=true;$('busStop').disabled=false;$('busMark').disabled=false;
+  $('busNote').textContent='Starting…';const flt=$('busFlt').value.trim().toUpperCase().replace(/\s/g,'');
+  exclusive(async()=>{
+    const stn=/STN/i.test(await rawSend('STI',1500));
+    for(const c of['ATSP6','ATH1','ATS1','ATCAF0'])await rawSend(c,1500);
+    if(/^[0-9A-FX]{3}$/.test(flt))await rawSend('ATCRA'+flt,1500);
+    bus.cmd=stn?'STMA':'ATMA';
+    const done=new Promise(res=>{bus.stop=res});
+    const tick=setInterval(busRender,1000);
+    elm.buf='';elm.mon=busLine;
+    const restart=async()=>{ // the ELM drops out of monitor mode on BUFFER FULL; go straight back in
+      while(bus.on){const ended=await new Promise(res=>{elm.wait=res;elm.t.write(bus.cmd+'\r').catch(()=>res('ERROR'))});if(!bus.on||/ERROR/.test(ended))break}};
+    restart();
+    await done;clearInterval(tick);
+    await new Promise(res=>{const to=setTimeout(()=>{elm.wait=null;res()},2000);elm.wait=()=>{clearTimeout(to);res()};elm.t.write('\r').catch(()=>res())});
+    elm.mon=null;elm.buf='';await busRestore();bus.stopT=Date.now();busRender();
+    const n=Object.keys(bus.ids).length;$('busNote').textContent=n?`Stopped. Heard ${bus.n} messages from ${n} IDs`+(bus.marks.length?`, ${bus.marks.length} marks. Tap Compare marks.`:'. Add marks next time to see what changes.'):'Stopped. Nothing was heard: this port may not pass broadcast traffic (that answers the radar question for this truck).';
+  }).catch(e=>{elm.mon=null;$('busNote').textContent='Stopped: '+e.message}).finally(()=>{bus.on=false;$('busGo').disabled=false;$('busStop').disabled=true;$('busMark').disabled=true})};
+$('busStop').onclick=()=>{if(!bus.on)return;bus.on=false;bus.stopT=Date.now();bus.stop&&bus.stop()};
+$('busMark').onclick=()=>{if(!bus.on)return;const lbl=$('busLbl').value.trim()||('mark '+(bus.marks.length+1));
+  const snap={};for(const[id,r]of Object.entries(bus.ids))snap[id]=r.b.slice();bus.marks.push({t:Date.now()-bus.t0,lbl,snap});$('busLbl').value='';busRender()};
+function busCompare(){const M=bus.marks;if(M.length<2)return{txt:'Need at least two marks.',rows:[]};
+  const ids=new Set();M.forEach(m=>Object.keys(m.snap).forEach(i=>ids.add(i)));const rows=[];
+  for(const id of[...ids].sort((a,b)=>parseInt(a,16)-parseInt(b,16))){const r=bus.ids[id];if(!r)continue;
+    const diff=[];for(let i=0;i<8;i++){const vals=M.map(m=>m.snap[id]?m.snap[id][i]:undefined);if(vals.some(v=>v===undefined))continue;
+      if(new Set(vals).size>1&&r.ch[i]<r.n*0.9)diff.push(i)} // skip bytes that change on almost every message (counters/checksums)
+    if(diff.length)rows.push({id,diff,vals:M.map(m=>m.snap[id]?diff.map(i=>h2(m.snap[id][i])).join(' '):'—')})}
+  return{rows,txt:rows.length?`${rows.length} IDs had bytes that differed between your marks (constantly-changing counters left out).`:'No byte differed between marks except counters.'}}
+$('busCmp').onclick=()=>{const c=busCompare();const M=bus.marks;
+  $('busCmpOut').innerHTML='<p>'+c.txt+'</p>'+(c.rows.length?'<table><thead><tr><th>ID</th><th>Bytes</th>'+M.map(m=>`<th>${m.lbl.replace(/</g,'&lt;')}</th>`).join('')+'</tr></thead><tbody>'+c.rows.map(r=>`<tr><td>${r.id}</td><td>${r.diff.map(i=>'B'+i).join(',')}</td>${r.vals.map(v=>`<td style="font-family:monospace">${v}</td>`).join('')}</tr>`).join('')+'</tbody></table>':'')};
+$('busCopy').onclick=async()=>{const ids=Object.keys(bus.ids).sort((a,b)=>parseInt(a,16)-parseInt(b,16));const dur=Math.max(0.5,((bus.stopT||Date.now())-bus.t0)/1000);
+  const L=[`Bus listener ${new Date(bus.t0).toLocaleString()} · ${dur.toFixed(0)} s · ${bus.n} msgs · ${ids.length} IDs · overflows ${bus.ovf}`,'Marks: '+(bus.marks.map(m=>`${(m.t/1000).toFixed(1)}s ${m.lbl}`).join(', ')||'none'),'','ID | Hz | changes per byte | min-max per byte | last'];
+  for(const id of ids){const r=bus.ids[id];L.push(`${id} | ${(r.n/dur).toFixed(1)} | ${r.ch.slice(0,r.len).join(',')} | ${r.mn.slice(0,r.len).map((v,i)=>h2(v)+'-'+h2(r.mx[i])).join(' ')} | ${r.b.map(h2).join(' ')}`)}
+  const c=busCompare();L.push('','Compare: '+c.txt);c.rows.forEach(r=>L.push(`${r.id} ${r.diff.map(i=>'B'+i).join(',')}: `+r.vals.map((v,i)=>bus.marks[i].lbl+'='+v).join(' | ')));
+  try{await navigator.clipboard.writeText(L.join('\n'));$('busNote').textContent='Summary copied. Paste it to Claude.'}catch(e){$('busNote').textContent='Copy blocked by browser; use Save raw CSV.'}};
+$('busCsv').onclick=()=>{const L=['ms,id,b0,b1,b2,b3,b4,b5,b6,b7,mark'];let mi=0;const M=bus.marks;
+  for(const[t,id,b]of bus.raw){let mk='';while(mi<M.length&&M[mi].t<=t){mk+=(mk?';':'')+M[mi].lbl.replace(/[,\n]/g,' ');mi++}L.push([t,id,...Array.from({length:8},(_,i)=>b[i]!=null?h2(b[i]):''),mk].join(','))}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv'}));a.download='Tundra bus listen '+new Date(bus.t0).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv';a.click();
+  $('busNote').textContent=bus.raw.length>=BUS_RAW_MAX?'Saved (first '+BUS_RAW_MAX+' messages).':'Saved.'};
 
 /* ---------- transmission temperature finder ---------- */
 const TT_CANDS=[
