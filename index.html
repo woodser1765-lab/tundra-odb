@@ -45,12 +45,6 @@ main{padding:10px max(2.5vw,14px) 48px;max-width:1440px;margin:0 auto}
 .dash .col{display:grid;gap:14px;align-content:start}
 @media(max-width:1100px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dash .mid{grid-column:1/-1;order:-1}}
 @media(max-width:640px){.dash{grid-template-columns:minmax(0,1fr)}}
-.vh-hide{display:none!important}
-.dash.nomid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media(max-width:640px){.dash.nomid{grid-template-columns:minmax(0,1fr)}}
-.garage{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-.garage .card{display:flex;flex-direction:column;gap:6px}.garage .card.cur{outline:2px solid var(--live)}
-.garage ul{margin:4px 0 6px 18px;padding:0}.garage .card button{margin-top:auto}
-#btnVeh{font-weight:700}
 .gauge svg{width:100%;height:auto;display:block}
 .alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .alert{padding:12px 16px;border-radius:14px;background:rgba(255,90,95,.14);border:1px solid rgba(255,90,95,.6);font-weight:600}
@@ -85,13 +79,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .hwarn{color:#ff6b6b}.hbar{position:absolute;bottom:16px;display:flex;gap:10px;opacity:.85}
 .chart{width:100%;height:auto;display:block}.m6bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;min-width:80px}.m6bar i{display:block;height:100%;background:var(--live,#39d9c4)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#gaStat[data-t=ok]{color:#3fb950}#gaStat[data-t=err]{color:#f85149;font-weight:600}#gaStat[data-t=busy]{opacity:.8}
 </style>
 </head>
 <body>
 <header>
-  <h1 id="appTitle">Tundra <span>OBD</span></h1>
-  <button id="btnVeh" title="Choose which vehicle you're connecting to">2018 Tundra ▾</button>
+  <h1>Tundra <span>OBD</span></h1>
   <span class="st"><span id="dot" class="dot"></span><span id="stat">Not connected</span></span>
   <span id="simTag" class="sim">SIMULATION — not real truck data</span>
   <span class="grow"></span>
@@ -109,67 +101,22 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <button data-v="eco">Fuel saver</button>
   <button data-v="trip">Trip &amp; maintenance</button>
   <button data-v="man">Manual</button>
-  <button data-v="svc">Service</button>
   <button data-v="lab">Toyota PIDs</button>
   <button data-v="log">Log &amp; console</button>
   <button data-v="set">Settings</button>
 </nav>
 <main>
 
-<section id="v-garage" class="view">
-  <h2 style="margin:4px 0 6px">Which vehicle are you connecting to?</h2>
-  <p class="muted small" style="margin:0 0 14px">Pick the vehicle first, then tap Connect. Each vehicle keeps its own settings, maintenance list and logs, and the app only shows the screens that work on it. You can switch any time with the vehicle button at the top.</p>
-  <div class="garage">
-    <div class="card" data-gv="tundra"><h2 style="margin:0">2018 Toyota Tundra</h2><div class="muted small">5.7L V8 flex-fuel · Platinum/1794 · OBDLink CX</div>
-      <ul class="small"><li>Live data, ethanol estimate, fuel trims</li><li>Toyota PIDs: transmission temp, tires, 4WD, tilt</li><li>ATF level check, Service tab, bulletins and recalls</li></ul>
-      <button class="pri" data-pick="tundra">Use the Tundra</button></div>
-    <div class="card" data-gv="mustang"><h2 style="margin:0">2021 Ford Mustang</h2><div class="muted small">2.3L EcoBoost · 10-speed automatic</div>
-      <ul class="small"><li>Convertible view, boost gauge, G-meter</li><li>Ford PIDs: trans temp, oil temp, tires, knock</li><li>Service tab and tracker schedule</li></ul>
-      <button class="pri" data-pick="mustang">Use the Mustang</button></div>
-    <div class="card" data-gv="atv"><h2 style="margin:0">2021 CFMOTO CForce 500 (Quad)</h2><div class="muted small">16-pin diagnostic plug under the seat (UAES MSE 6.0 ECU)</div>
-      <ul class="small"><li>ATV probe: finds what the ECU will answer</li><li>Standard live data and codes, if the ECU supports them</li><li>Hours + miles maintenance from your tracker, Service tab</li></ul>
-      <p class="small" style="margin:0"><b>Before plugging in:</b> check for about 12 V between pin 16 and pin 4 or 5. CFMOTO uses its own adapter for this port.</p>
-      <button class="pri" data-pick="atv">Use the CForce</button></div>
-    <div class="card" data-gv="civic"><h2 style="margin:0">2020 Honda Civic</h2><div class="muted small">1.5L turbo · CVT</div>
-      <ul class="small"><li>Live data, fuel economy, codes, readiness</li><li>Maintenance Minder schedule from your tracker</li><li>Service tab: Honda specs and fluids</li></ul>
-      <button class="pri" data-pick="civic">Use the Civic</button></div>
-    <div class="card" data-gv="is350"><h2 style="margin:0">2024 Lexus IS 350</h2><div class="muted small">3.5L V6 (2GR-FKS)</div>
-      <ul class="small"><li>Live data, fuel economy, codes, readiness</li><li>Lexus schedule from your tracker</li><li>Service tab: Lexus specs and fluids</li></ul>
-      <button class="pri" data-pick="is350">Use the IS 350</button></div>
-    <div class="card" data-gv="zeroturn"><h2 style="margin:0">Cub Cadet zero turn</h2><div class="muted small">Ultima Z2 54P · Kawasaki 726cc · no OBD port</div>
-      <ul class="small"><li>Hour-meter maintenance schedule from your tracker</li><li>Service tab: oil, filters, greasing</li><li>No live data (no engine computer to read)</li></ul>
-      <button class="pri" data-pick="zeroturn">Use the zero turn</button></div>
-    <div class="card" data-gv="obd"><h2 style="margin:0">Other car or truck</h2><div class="muted small">Any standard OBD-II vehicle (1996 and newer in the U.S.)</div>
-      <ul class="small"><li>Standard live data, fuel economy, codes, readiness</li><li>Probe for extra modules</li><li>No Toyota-only screens</li></ul>
-      <button class="pri" data-pick="obd">Use another vehicle</button></div>
-  </div>
-</section>
-
 <section id="v-dash" class="view act">
-  <div id="vehWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
   <div id="envWarn" class="alert w" style="display:none;margin-bottom:12px"></div>
   <div id="alerts" class="alerts"></div>
-  <div class="row" style="margin:0 0 12px" data-veh="tundra"><button id="atfBtn">ATF level check</button></div>
-  <div id="atfCard" class="card" style="display:none;margin-bottom:12px">
-    <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">ATF level check</h2><button id="atfOff">Close</button></div>
-    <div id="atfStat" style="margin:10px 0"></div>
-    <div class="row small">Check window <input id="atfMin" type="number" inputmode="numeric" style="width:76px;padding:6px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)"> to <input id="atfMax" type="number" inputmode="numeric" style="width:76px;padding:6px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)"> <span id="atfU"></span></div>
-    <ol class="small muted" style="margin:6px 0 0 18px;padding:0">
-      <li>Park the truck on level ground. Engine idling in Park; A/C, radio and lights off.</li>
-      <li>Wait for <b>IN RANGE</b>. The phone will speak and vibrate.</li>
-      <li>Remove the overflow plug on the bottom of the pan. Let it trickle until it slows to drips.</li>
-      <li>Nothing comes out? Add ATF WS through the refill hole until it trickles from the overflow.</li>
-      <li>Reinstall the overflow plug with a new gasket before it goes over the window.</li>
-    </ol>
-    <p class="small muted" style="margin:8px 0 0">Default window 99–111°F (37–44°C) is Toyota's AB60F spec from T-SB-0129-08 (2008+ Tundra 5.7). Confirm in your 2018 repair manual; you can change it above. Uses the transmission pan temp reading.</p>
-  </div>
   <div class="dash">
     <div class="col">
       <div class="card gauge"><svg id="gRpm" viewBox="0 0 300 190" role="img" aria-label="Engine RPM"></svg></div>
       <div class="card gauge"><svg id="gSpd" viewBox="0 0 300 190" role="img" aria-label="Vehicle speed"></svg></div>
     </div>
-    <div class="card mid" id="carCard" style="display:flex;flex-direction:column;gap:8px" data-veh="tundra civic is350">
-      <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0" id="carH">Truck</h2>
+    <div class="card mid" style="display:flex;flex-direction:column;gap:8px">
+      <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Truck</h2>
         <div class="seg" id="drvSeg" role="group" aria-label="Drive mode"><button data-d="2WD">2WD</button><button data-d="4H">4H</button><button data-d="4L">4L</button></div></div>
       <svg id="truck" viewBox="0 0 420 500" style="width:100%;max-height:560px" role="img" aria-label="Top view of the truck with tire pressures">
         <defs>
@@ -281,7 +228,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <h2>Trouble codes</h2>
       <div class="row">
         <button id="btnCodes" class="pri">Read codes</button>
-        <button id="btnAllCodes" data-veh="tundra">Scan all modules</button>
+        <button id="btnAllCodes">Scan all modules</button>
         <button id="btnClear" class="dng">Clear codes…</button>
       </div>
       <div id="allCodes"></div>
@@ -348,7 +295,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </section>
 
 <section id="v-trip" class="view">
-  <div class="grid g2" id="tripGrid">
+  <div class="grid g2">
     <div class="card">
       <h2>This trip</h2>
       <div class="tiles" id="tripTiles"></div>
@@ -364,25 +311,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
   <div class="card" style="margin-top:12px">
     <h2>Maintenance</h2>
-    <p class="muted small">Your schedule from the Garage Maintenance Tracker, with each service's spec and source. Tap <b>Done today</b> after a service (it uses the odometer/hour meter here), or type the last-done values. A yellow triangle means the service is overdue and you haven't bought the parts.</p>
-    <div class="row"><button id="btnTrk" class="pri">Load schedule from Garage tracker</button><a href="https://claude.ai/artifact/8NK4F8Lj8ihAtHUGnncfGo" target="_blank" rel="noopener"><button>Open Garage tracker</button></a></div>
-    <div class="row" id="hrRow"><span>Hour meter: <b id="hrVal">not set</b></span><input id="hrIn" type="number" step="0.1" inputmode="decimal" placeholder="Hour-meter reading" style="max-width:200px"><button id="btnHr">Set</button></div>
-    <div class="row" id="gaRow"><span class="small" id="gaStat" data-t="off">Sync with Garage tracker: not set up on this device</span><button id="gaNow" hidden>Sync now</button><button id="gaSet">Set up sync</button><button id="gaForget" hidden>Remove token</button></div>
-    <div id="gaSetup" hidden style="border:1px solid var(--line,#333);border-radius:12px;padding:12px;margin:8px 0">
-      <p class="small" style="margin-top:0"><b>Connect this device to your Garage tracker.</b> Do this once on your phone and once on your PC.</p>
-      <ol class="small" style="padding-left:20px;margin:6px 0">
-        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new fine-grained token</a>.</li>
-        <li>Name it <b>Garage OBD</b>. Pick an expiration (up to 1 year).</li>
-        <li>Repository access: <b>Only select repositories</b> → <b>garage-data</b>.</li>
-        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
-        <li>Generate the token, copy it, and paste it below. It stays on this device only.</li></ol>
-      <div class="row"><input id="gaPat" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="max-width:340px"><button id="gaSave" class="pri">Save and sync</button></div>
-    </div>
-    <p class="small" id="mPartsNote" style="margin:4px 0"></p>
+    <p class="muted small">Enter the intervals from your Toyota Warranty &amp; Maintenance Guide (or your own). "Last done" uses the estimated odometer.</p>
     <div style="overflow-x:auto"><table id="mtab"><thead><tr><th>Item</th><th class="num">Every (mi)</th><th class="num">Every (months)</th><th>Last done (mi / date)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row"><input id="mNew" placeholder="Add item, e.g. Differential fluid" style="max-width:320px"><button id="btnMAdd">Add</button></div>
-    <div class="row" data-veh="tundra"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
-    <p class="muted small" data-veh="tundra">Source: Toyota 2018 Tundra FFV Warranty &amp; Maintenance Guide (TIS). Toyota says to add the towing and dirt-road items only if most of your driving is done that way.</p>
+    <div class="row"><button id="btnToy" class="pri">Load Toyota 2018 Tundra schedule</button><button id="btnToyTow">Add towing / heavy-load items</button><button id="btnToyDust">Add dirt-road items</button></div>
+    <p class="muted small">Source: Toyota 2018 Tundra FFV Warranty &amp; Maintenance Guide (TIS). Toyota says to add the towing and dirt-road items only if most of your driving is done that way.</p>
   </div>
   <div class="card" style="margin-top:12px">
     <h2>Drive history</h2>
@@ -431,98 +364,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
 </section>
 
-<section id="v-svc" class="view">
-  <div id="svcGen" data-veh="civic is350 atv zeroturn obd"></div>
-  <div class="card" data-veh="tundra">
-    <h2>Your truck</h2>
-    <table><tbody>
-      <tr><th>VIN</th><td>5TFAW5F10JX763449</td></tr>
-      <tr><th>Model</th><td>2018 Tundra Platinum/1794, 5.7L V8 flex-fuel (3UR-FBE), built in San Antonio, TX (NHTSA VIN decode)</td></tr>
-      <tr><th>Open recalls</th><td>None, checked Dec 9, 2026 on toyota.com/recall and nhtsa.gov/recalls. Neither site shows recalls that were already repaired, or support programs.</td></tr>
-      <tr><th>Toyota customer line</th><td><a href="tel:18003314331">1-800-331-4331</a> (Toyota Brand Engagement Center)</td></tr>
-      <tr><th>Nearest dealer service</th><td>Wesley Chapel Toyota, <a href="tel:18139738888">(813) 973-8888</a>, 5300 Eagleston Blvd</td></tr>
-    </tbody></table>
-    <div class="row"><a href="https://www.toyota.com/recall" target="_blank" rel="noopener"><button>Toyota recall lookup</button></a><a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener"><button>NHTSA recall lookup</button></a><button id="svcToMaint">Maintenance schedule</button></div>
-  </div>
-
-  <div class="card" data-veh="tundra" style="margin-top:12px">
-    <h2>Fluids, capacities and specs</h2>
-    <p class="muted small">From the 2018 Tundra Owner's Manual, Specifications chapter (5.7L 3UR-FE / 3UR-FBE). Capacities are Toyota's "reference" amounts: fill close, then check the level.</p>
-    <div style="overflow-x:auto"><table><tbody>
-      <tr><th>Fuel</th><td>Unleaded gasoline, octane 87 (Research Octane Number 91) or higher, E85, or any blend of the two (flex-fuel). Not over 85% ethanol. Tank 26.4 gal (38.0 gal large tank). Toyota recommends Top Tier gas.</td></tr>
-      <tr><th>Engine oil</th><td><b>SAE 0W-20</b>, ILSAC GF-5. 5W-20 is OK only until the next change. <b>8.5 qt with filter</b> (7.9 qt without). Warm up, shut off, wait 5+ minutes, then check the dipstick.</td></tr>
-      <tr><th>Coolant</th><td>Toyota Super Long Life Coolant (or equivalent non-silicate, non-amine, non-nitrite, non-borate hybrid OAT). 11.4 qt without towing package, 12.4 qt with. Never plain water.</td></tr>
-      <tr><th>Spark plugs</th><td><b>DENSO SK20HR11</b> iridium, gap 0.043 in (1.1 mm). Do not adjust the gap.</td></tr>
-      <tr><th>Automatic transmission (AB60)</th><td><b>Toyota Genuine ATF WS only.</b> Total capacity (reference) 11.7 qt without towing package, 12.3 qt with. Set the level with the overflow plug at the check temperature (use <b>ATF level check</b> on the Dashboard).</td></tr>
-      <tr><th>Transfer case (4WD)</th><td>Toyota Genuine Transfer Gear Oil LF, SAE 75W. 1.6 qt.</td></tr>
-      <tr><th>Front differential (4WD)</th><td>Toyota Genuine Differential Gear Oil LT 75W-85 GL-5. 2.2 qt.</td></tr>
-      <tr><th>Rear differential</th><td>Same oil (LT 75W-85 GL-5). CrewMax 4WD 3.8 qt; CrewMax 2WD 4.0 qt; Double Cab standard bed 3.8 qt, long bed 4.0 qt.</td></tr>
-      <tr><th>Brake fluid</th><td>DOT 3 (FMVSS 116) or SAE J1703. Pad wear limit 0.04 in (1.0 mm).</td></tr>
-      <tr><th>Power steering</th><td>ATF DEXRON II or III.</td></tr>
-      <tr><th>Tires</th><td>Cold pressure: front 30 psi, rear 33 psi, spare 33 psi (all three tire sizes). Check your door-jamb label too.</td></tr>
-      <tr><th>Wheel nut torque</th><td>Aluminum wheels <b>97 ft-lb</b> (131 N·m); steel wheels 154 ft-lb (209 N·m).</td></tr>
-      <tr><th>Battery</th><td>Fully charged 12.6–12.8 V, half 12.2–12.4 V, discharged 11.8–12.0 V (engine and lights off 20 min). Charge at 5 A max.</td></tr>
-    </tbody></table></div>
-  </div>
-
-  <div class="card" data-veh="tundra" style="margin-top:12px">
-    <h2>Procedures</h2>
-    <details><summary><b>ATF level check (overflow method)</b></summary>
-      <ol class="small">
-        <li>Truck level, engine idling in Park, A/C, radio and lights off.</li>
-        <li>Tap <b>ATF level check</b> on the Dashboard. It tells you (and speaks) when the fluid is in the check window.</li>
-        <li>In range: remove the overflow plug and let it trickle down to drips. If nothing comes out, add ATF WS at the refill hole until it trickles.</li>
-        <li>Reinstall the overflow plug with a new gasket.</li>
-      </ol>
-      <p class="muted small">Window 99–111°F (37–44°C) for the 3UR-FE AB60F, from Toyota T-SB-0129-08. 2007 Tundras used 115–133°F (TC009-07), so ignore guides for that year.</p>
-    </details>
-    <details><summary><b>Fuel Density Learning Value Reset (flex-fuel ethanol reset)</b></summary>
-      <p class="small">Use this when the app's <b>Ethanol (ECU estimate)</b> tile reads 15% or more while you're running regular gas (E0–E10). That's the threshold in Toyota T-SB-0166-19.</p>
-      <ol class="small">
-        <li>Warm the engine up first. Toyota's manual says the engine starts easier afterward if the coolant is around 122°F (50°C) when you reset.</li>
-        <li>Ignition ON, engine off. In Techstream (or a scan tool with Toyota special functions): Powertrain › Engine and ECT › Utility › <b>Fuel Density Learning Value Reset</b>.</li>
-        <li>Turn the ignition off for at least 30 seconds, then ON again. The data item "Alcohol Density Learning" should read <b>Incomplete</b>.</li>
-        <li><b>Add fuel right away, before starting the engine.</b> The bulletin adds 3 gallons. The ECM only starts relearning after it sees a refuel.</li>
-        <li>Drive, then check the Ethanol tile. It should settle near what's actually in the tank (about 10% or less on pump gas).</li>
-      </ol>
-      <p class="muted small">Disconnecting the battery or pulling fuses does <b>not</b> reset this value (T-SB-0166-19). Scan tools that list this function for Toyota include Launch CRP919E, Autel (MS908CV, MS909, Ultra), Xtool and OTOFIX. Confirm by VIN before buying.</p>
-    </details>
-    <details><summary><b>Engine oil and filter change</b></summary>
-      <ol class="small">
-        <li>0W-20 ILSAC GF-5, about 8.5 qt with a new filter.</li>
-        <li>Fill a little short, start it, shut it off, wait 5+ minutes, then top up to the full mark on the dipstick.</li>
-        <li>Interval: every 5,000 mi or 6 months. If more than half your fuel is E85, every 2,500 mi or 3 months (Warranty &amp; Maintenance Guide).</li>
-      </ol>
-    </details>
-  </div>
-
-  <div class="card" data-veh="tundra" style="margin-top:12px">
-    <h2>Key Toyota bulletins and programs for your truck</h2>
-    <div class="tile" style="margin:6px 0"><div class="k">T-SB-0166-19 · Flex-fuel extended crank / P0171, P0172, P0174, P0175, P1604</div>
-      <div class="small">Applies to 2009–2019 Tundra flex-fuel. If fuel trims are −10% or lower and/or the ethanol estimate is 15%+ on E0–E10, Toyota reflashes the ECM, <b>replaces the fuel pump assembly</b>, resets the learned values and adds 3 gal of fuel (2.2 hr labor). Covered under the Federal Emission Warranty for 8 years/80,000 miles. Your truck is past 80,000 miles.</div>
-      <div class="row"><a href="https://static.nhtsa.gov/odi/tsbs/2020/MC-10171454-9999.pdf" target="_blank" rel="noopener"><button>Open bulletin (PDF)</button></a></div></div>
-    <div class="tile" style="margin:6px 0"><div class="k">Customer Support Program 23TE05 · Denso low-pressure fuel pump</div>
-      <div class="small">Covers 2018–2020 Tundra. Toyota replaces a defective low-pressure fuel pump for 15 years from first use, <b>any mileage</b>. Only applies if the truck wasn't already in a fuel pump recall or campaign, and the dealer has to verify the defect.</div>
-      <div class="row"><a href="https://static.nhtsa.gov/odi/tsbs/2023/MC-10235218-9999.pdf" target="_blank" rel="noopener"><button>Open program notice (PDF)</button></a></div></div>
-    <div class="tile" style="margin:6px 0"><div class="k">Safety Recall 20TA02 / 20TB02 (NHTSA 20V-012) · Fuel pump may fail</div>
-      <div class="small">Covered 2018–2019 Tundras built in a set date range. The dealer replaces the low-pressure fuel pump. Your VIN shows no open recall; ask a dealer whether it was done or the truck was never included.</div></div>
-    <div class="tile" style="margin:6px 0"><div class="k">T-SB-0129-08 · ATF level inspection temperatures</div>
-      <div class="small">Sets the AB60F (3UR-FE) ATF check window at 99–111°F (37–44°C).</div>
-      <div class="row"><a href="https://top4runners.com/ja/2007/transfluid/T-SB-0129-08.pdf" target="_blank" rel="noopener"><button>Open bulletin (PDF)</button></a></div></div>
-    <p class="small"><b>Recalls on file for the 2018 Tundra CrewMax 4WD (NHTSA):</b> 21E-103 steering · 21V-920 steering · 21V-688 exterior lighting/electrical · 20V-410 exterior lighting/electrical · 20V-012 fuel system (fuel pump) · 18V-711 equipment · 18V-685 electrical/air bags · 18V-122 stability control · 17V-831 equipment. Not every one applies to every truck. For full details, tap <b>Check recalls</b> on the Manual tab.</p>
-  </div>
-
-  <div class="card" data-veh="tundra" style="margin-top:12px">
-    <h2>All Toyota service bulletins (NHTSA)</h2>
-    <p class="muted small">NHTSA lists over 200 Toyota technical bulletins and communications for the 2018 Tundra CrewMax 4WD. This loads the current list from NHTSA and saves it on this device.</p>
-    <div class="row"><button id="tsbLoad" class="pri">Load bulletins</button><input id="tsbQ" placeholder="Search (e.g. fuel, ATF, P0171)" style="flex:1;min-width:160px"><select id="tsbComp"><option value="">All systems</option></select></div>
-    <p id="tsbNote" class="muted small"></p>
-    <div id="tsbList"></div>
-  </div>
-</section>
-
 <section id="v-lab" class="view">
-  <div class="card" data-veh="tundra is350">
+  <div class="card">
     <h2>Toyota-specific data: transmission temp, tire pressure, steering angle</h2>
     <p class="muted small">These live in Toyota's own modules, not standard OBD2. The presets come from owners of other Toyotas (Tacoma, 4Runner, Prius, GX) and are <b>not verified on a 2018 Tundra</b>. Test each one with the engine running and compare against something you trust: trans temp should sit near coolant temp once warm, tire pressure should match your dash or a gauge, and steering should read 0 with the wheel straight. Then pin it.</p>
     <div class="form">
@@ -540,7 +383,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div id="pinList"></div>
     <pre id="labOut">Result shows here.</pre>
   </div>
-  <div class="card" style="margin-top:14px" data-veh="tundra">
+  <div class="card" style="margin-top:14px">
     <h2>Find it on your truck: 4WD position, tilt sensor and more</h2>
     <p class="muted small">Toyota hasn't published where the 4WD position lives, so this finds it on your truck. Park safely with the engine running. Use 4L only when stopped, the way Toyota says to shift into it.</p>
     <ol class="small muted" style="padding-left:18px;margin:6px 0">
@@ -560,24 +403,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div id="dDiff" style="overflow-x:auto"></div>
     <pre id="dLive" style="display:none;margin-top:8px"></pre>
   </div>
-  <div class="card" style="margin-top:14px" id="busCard" data-veh="tundra is350">
-    <h2>Bus listener (read-only): is the radar on this port?</h2>
-    <p class="muted small">The OBDLink only <b>listens</b> here. It sends no requests to the truck and doesn't acknowledge messages, so it can't change anything. It records every message it hears on the OBD port and shows which ones change. Live tiles pause while it runs.</p>
-    <p class="muted small"><b>How to test:</b> have a passenger run it. Tap <b>Start listening</b> while following another car. Tap <b>Mark</b> with a label each time something changes: "close" when the gap is short, "far" when it opens up, "no car" with the lane clear, "cruise on", "cruise off". Then tap <b>Stop</b>, <b>Compare marks</b>, and <b>Copy summary</b> for Claude.</p>
-    <div class="row"><button id="busGo" class="pri">Start listening</button><button id="busStop" disabled>Stop</button>
-      <input id="busLbl" placeholder="Mark label, e.g. close" style="max-width:170px"><button id="busMark" disabled>Mark</button></div>
-    <div class="row"><input id="busFlt" placeholder="Only IDs (optional), e.g. 2E4 or 2XX" style="max-width:260px"><button id="busCmp">Compare marks</button><button id="busCopy">Copy summary</button><button id="busCsv">Save raw CSV</button></div>
-    <div id="busNote" class="muted small"></div>
-    <div id="busCmpOut" class="small" style="overflow-x:auto"></div>
-    <div id="busTbl" style="overflow-x:auto;max-height:380px;overflow-y:auto"></div>
-  </div>
-  <div class="card" style="margin-top:14px" id="pbCard">
-    <h2>Other vehicle probe (ATV, mower, motorcycle)</h2>
-    <p class="muted small">For a vehicle that isn't a car, like the CFMOTO CForce. It tries every CAN and K-line protocol the OBDLink CX supports, then a few <b>read-only</b> requests (OBD data, VIN, ECU ID, data blocks), and records every reply. It never sends anything that clears codes, changes settings or writes to the ECU. Key on, engine running, then tap Probe. When it's done, copy the log and send it to Claude.</p>
-    <div class="row"><button id="pbGo" class="pri">Probe this vehicle</button><button id="pbCopy">Copy log</button><span id="pbNote" class="muted small"></span></div>
-    <pre id="pbOut" style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
-  </div>
-  <div class="card" style="margin-top:14px" data-veh="tundra">
+  <div class="card" style="margin-top:14px">
     <h2>Automatic finders: transmission temperature and wheel speeds</h2>
     <h3>Transmission temperature (pan and torque converter)</h3>
     <p class="muted small">Tries every transmission-temperature request Toyota owners have published (Tacoma, 4Runner, Land Cruiser, GX) and keeps the ones that give a sensible answer on your truck. Run it with the engine running, ideally warmed up. Pan temp goes to the <b>Trans temp</b> tile and converter temp to the <b>Converter temp</b> tile. A result that exactly matches coolant is flagged, because it may be engine temperature instead.</p>
@@ -595,8 +421,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div class="grid g2">
     <div class="card">
       <h2>Data log</h2>
-      <div class="row"><button id="btnLog">Start logging</button><button id="btnCsv">Save CSV</button><button id="btnCopy">Copy CSV</button><span id="logN" class="muted"></span></div>
-      <p class="muted small">Logs one row per update cycle. Open the CSV in Excel to chart a drive.</p>
+      <div class="row"><button id="btnLog">Start logging</button><button id="btnCsv">Save CSV</button><button id="btnCopy">Copy CSV</button><button id="btnLogClear" class="dng">Clear log…</button><span id="logN" class="muted"></span></div>
+      <p class="muted small">Logs one row per update cycle. Rows are kept in this browser while you log, so a refresh or a closed tab doesn't lose them. When you tap <b>Stop logging</b>, or the connection drops, the log is saved to your Downloads folder automatically as <code>tundra-log-date-time.csv</code>. Tapping <b>Start logging</b> after that begins a new log. Open the CSV in Excel to chart a drive.</p>
     </div>
     <div class="card">
       <h2>Send a command</h2>
@@ -683,22 +509,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-/* ---------- vehicle profiles: each vehicle has its own saved data and only the screens that work on it ---------- */
-const VEHICLES={
-  tundra:{name:'2018 Tundra',title:'Tundra',noun:'truck',tabs:null,tilesHide:[],tid:'tundra',vin:/^5T/,
-    maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]},
-  civic:{name:'2020 Civic',title:'Civic',noun:'car',car:true,drives:['FWD'],tpms:'indirect',tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],tid:'civic',vin:/^(1HG|2HG|19X|SHH)/},
-  is350:{name:'2024 IS350',title:'IS350',noun:'car',car:true,drives:['RWD','AWD'],tabs:['dash','diag','eco','trip','man','svc','lab','log','set'],lab:'Lexus PIDs',tilesHide:['TT','TT2','GEAR'],tid:'is350',vin:/^JTH/},
-  atv:{name:'CForce 500',title:'CForce',noun:'ATV',tabs:['dash','diag','trip','man','svc','lab','log','set'],lab:'ATV probe',tilesHide:['TT','TT2','GEAR','MPG'],tid:'quad',hours:true,
-    maint:[{n:'Engine oil & filter'},{n:'Air filter'},{n:'Spark plug'},{n:'Coolant'},{n:'Front differential oil'},{n:'Rear gear case oil'},{n:'CVT belt inspection'},{n:'Brake fluid'},{n:'Valve clearance'},{n:'Grease fittings'}]},
-  zeroturn:{name:'Zero turn',title:'Zero turn',noun:'mower',tabs:['trip','svc','man'],tilesHide:[],tid:'zeroturn',hours:true,noMiles:true,noObd:true},
-  obd:{name:'Other vehicle',title:'Vehicle',noun:'vehicle',tabs:['dash','diag','eco','trip','lab','log','set'],lab:'Probe',tilesHide:['TT','TT2','GEAR'],
-    maint:[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Spark plugs'}]}};
-const VEH_SET=(()=>{try{return localStorage.getItem('tobd.vehicle')}catch(e){return null}})();
-const wantGarage=/[?&]garage=1/.test(location.search);
-if(VEH_SET==='mustang'&&!wantGarage){location.replace('mustang/')}
-const VK=VEHICLES[VEH_SET]?VEH_SET:'tundra',VP=VEHICLES[VK],VPRE=VK==='tundra'?'tobd.':'tobd.'+VK+'.';
-const store={get(k,d){try{const v=localStorage.getItem(VPRE+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(VPRE+k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem('tobd.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tobd.'+k,JSON.stringify(v))}catch(e){}}};
 const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',fuelU:'mpg',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
 const C2F=c=>c*9/5+32, KM2MI=0.621371;
 const conEl=$('con');let conLines=[];
@@ -725,7 +536,7 @@ class BleT{
     }
     if(!this.rx) throw new Error('Connected, but this device has no serial-style Bluetooth service. Is it an OBD adapter?');
     const dec=new TextDecoder();
-    this.rx.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value,{stream:true})));
+    this.rx.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value)));
     await this.rx.startNotifications();
     this.name=this.dev.name||'BLE adapter';
   }
@@ -749,12 +560,7 @@ class SerT{
 /* Simulator: pretends to be an ELM327 on a warm-ish 5.7L truck */
 class SimT{
   async open(onData){this.cb=onData;this.t0=Date.now();this.name='Simulator';this.hdr='7DF'}
-  async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');
-    if(this.monT){clearInterval(this.monT);this.monT=null;setTimeout(()=>this.cb('\r>'),20);return}
-    if(cmd==='STMA'||cmd==='ATMA'){let k=0;this.monT=setInterval(()=>{const st=this.state(),sp=Math.round(st.kph*100),g=Math.round((window.__simGap??40)*16);k++;
-        const fr=['0B4 00 00 00 00 '+h2(sp>>8)+' '+h2(sp&255)+' 00 '+h2(k&255),'2C1 '+h2(Math.round(st.rpm)>>8)+' '+h2(Math.round(st.rpm)&255)+' 00 00 00 00 00 00','3B7 00 00 00 00 00 00 00 00'];
-        if(k%2)fr.push('2E6 '+h2(g>>8)+' '+h2(g&255)+' 7F 00 00 00 00 '+h2(k&255));this.cb(fr.join('\r')+'\r')},50);return}
-    setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
+  async write(s){const cmd=s.trim().toUpperCase().replace(/\s/g,'');setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
   async close(){}
   state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;
     if(window.__simOff)return{t,kph:0,rpm:0,cool:24,maf:0,load:0,trans:24,volt:12.55+Math.random()*0.02};
@@ -767,8 +573,7 @@ class SimT{
     const out=[];const L=bytes.length;out.push(ecu+' '+[0x10|(L>>8),L&255,...bytes.slice(0,6)].map(h2).join(' '));
     let i=6,sn=1;while(i<L){out.push(ecu+' '+[0x20|(sn&15),...bytes.slice(i,i+7)].map(h2).join(' '));i+=7;sn++}return out.join('\r')}
   reply(c){
-    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c==='ATCRA'||c.startsWith('ATCRA'))return'OK';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
-    if(c==='STI')return'STN2255 v5.6.19 (SIM)';
+    if(c.startsWith('AT')){if(c==='ATZ')return'ELM327 v1.5';if(c==='ATRV')return this.state().volt.toFixed(1)+'V';if(c==='ATDPN')return'A6';if(c==='ATI')return'ELM327 v1.5 (SIM)';if(c.startsWith('ATSH')){this.hdr=c.slice(4);return'OK'}if(c.startsWith('ATCEA')){this.cea=c.slice(5)||null;return'OK'}return'OK'}
     const s=this.state(),r=Math.round;
     const m=c.slice(0,2),p=c.slice(2,4);
     if(m==='01'&&c.length>4){const out=[0x41];for(let i=2;i+1<c.length;i+=2){const one=this.reply('01'+c.slice(i,i+2));if(/NO DATA/.test(one))continue;const b=one.split('\r').map(l=>l.split(' ').slice(1).map(x=>parseInt(x,16)));
@@ -785,10 +590,6 @@ class SimT{
     if(c==='04')return this.frame('7E8',[0x44]);
     if(c==='0904'){const id=[...'30CN6001'].map(x=>x.charCodeAt(0));while(id.length<16)id.push(0);return this.frame('7E8',[0x49,0x04,0x01,...id])}
     if(c==='0902'){const vin='5TFDY5F1XJX000000';return this.frame('7E8',[0x49,0x02,0x01,...[...vin].map(x=>x.charCodeAt(0))])}
-    if((this.hdr==='7E0'||this.hdr==='7E1')&&c==='2182'){ // trans pan (A-B) and converter (C-D) temps, inverse of the app's 21 82 formula
-      const panF=C2F(s.trans),tcF=C2F(s.trans+8);
-      const rawPan=Math.round(((panF*10)+400)/0.07),rawTc=Math.round(((tcF*10)+400)/0.07);
-      return this.frame(this.hdr==='7E1'?'7E9':'7E8',[0x61,0x82,(rawPan>>8)&255,rawPan&255,(rawTc>>8)&255,rawTc&255,0x04,0x01])}
     if(this.hdr==='7B0'&&c==='2101'){const w=f=>Math.max(0,Math.round(s.kph*f+(Math.random()-.5)));return this.frame('7B8',[0x61,0x01,w(1),w(1),w(1.01),w(0.99),0x12,0x34])}
     if(this.hdr==='7B0'&&c==='2107'){const sb=x=>{const v=Math.round(x);return v<0?256+v:v};const pr=(window.__simPitch||0)*Math.PI/180,rr=(window.__simRoll||0)*Math.PI/180;
       return this.frame('7B8',[0x61,0x07,sb(Math.sin(pr)*120+(Math.random()-.5)*2),sb(Math.sin(rr)*120+(Math.random()-.5)*2),Math.floor(Math.random()*256)])}
@@ -817,7 +618,7 @@ const h2=n=>n.toString(16).toUpperCase().padStart(2,'0');
 
 /* ---------- ELM327 ---------- */
 const elm={t:null,buf:'',wait:null,q:Promise.resolve(),busy:false};
-function onData(s){elm.buf+=s;if(elm.mon){let i;while((i=elm.buf.search(/[\r\n]/))>=0){const l=elm.buf.slice(0,i).trim();elm.buf=elm.buf.slice(i+1);if(l&&l!=='>')elm.mon(l)}if(!elm.buf.includes('>'))return}if(elm.buf.includes('>')){const r=elm.buf.slice(0,elm.buf.indexOf('>'));elm.buf=elm.buf.slice(elm.buf.indexOf('>')+1);if(elm.wait){const w=elm.wait;elm.wait=null;w(r)}}}
+function onData(s){elm.buf+=s;if(elm.buf.includes('>')){const r=elm.buf.slice(0,elm.buf.indexOf('>'));elm.buf=elm.buf.slice(elm.buf.indexOf('>')+1);if(elm.wait){const w=elm.wait;elm.wait=null;w(r)}}}
 function rawSend(cmd,ms=2500){return new Promise(async(res)=>{
     if(!elm.t)return res('');
     const to=setTimeout(()=>{if(elm.wait){elm.wait=null;clog('!! timeout '+cmd);res('TIMEOUT')}},ms);
@@ -836,10 +637,7 @@ function parse(txt,ext){
     if(/^[0-9A-F]{3}$/i.test(tok[0])){ecu=tok[0].toUpperCase();bytes=tok.slice(1).map(x=>parseInt(x,16))}
     else if(tok.length>4&&/^18$/i.test(tok[0])){ecu=tok.slice(0,4).join('');bytes=tok.slice(4).map(x=>parseInt(x,16))}
     else continue;
-    if(ext&&bytes.length>1){ // some adapters print the extended-address byte (e.g. 758 F1 06 61 ...), some strip it (758 06 61 ...)
-      const p0=bytes[0]>>4,e0=per[ecu],started=!!(e0&&e0.len>0&&e0.data.length<e0.len);
-      const looksPci=(p0===0&&bytes[0]>=1&&bytes[0]<=bytes.length-1)||p0===1||(p0===2&&started)||p0===3;
-      if(!looksPci)bytes=bytes.slice(1)}
+    if(ext)bytes=bytes.slice(1);
     if(bytes.some(isNaN)||!bytes.length)continue;
     const pci=bytes[0]>>4;
     if(!per[ecu]){per[ecu]={len:0,data:[]};order.push(ecu)}
@@ -871,12 +669,11 @@ const P={
  '33':{n:'Barometric',u:'kPa',f:a=>a[0],d:0},
  '42':{n:'Battery',u:'V0',f:a=>(a[0]*256+a[1])/1000,d:1},
  '46':{n:'Outside air',u:'T',f:a=>a[0]-40,d:0},
- '52':{n:'Ethanol (ECU estimate)',u:'%',f:a=>a[0]*100/255,d:0},
  '5C':{n:'Oil temp',u:'T',f:a=>a[0]-40,d:0},
  '5E':{n:'Fuel rate',u:'L/h',f:a=>(a[0]*256+a[1])/20,d:1},
  'A6':{n:'Odometer (ECU)',u:'D',f:a=>((a[0]<<24)+(a[1]<<16)+(a[2]<<8)+a[3])/10,d:0}};
-const FAST=['0C','0D','10','11','04'], SLOW=['05','0F','06','07','08','09','42','2F','46','5C','5E','0B','0E','1F','33','A6','52'];
-const TILES=['05','TT','TT2','GEAR','MIS','42','MPG','04','11','0F','06','07','08','09','10','52','2F','46','5C','0E','0B','1F'];
+const FAST=['0C','0D','10','11','04'], SLOW=['05','0F','06','07','08','09','42','2F','46','5C','5E','0B','0E','1F','33','A6'];
+const TILES=['05','TT','TT2','GEAR','MIS','42','MPG','04','11','0F','06','07','08','09','10','2F','46','5C','0E','0B','1F'];
 let supported=new Set(), live={}, liveT={};
 
 function disp(code,raw){
@@ -904,21 +701,20 @@ async function connect(){
     for(const c of['ATE0','ATL0','ATS1','ATH1','ATAT1','ATST64','ATSP0'])await send(c);
     let ok=false;
     for(let i=0;i<3&&!ok;i++){const r=await send('0100',9000);const x=pick(parse(r),0x41);if(x){ok=true}else await sleep(800)}
-    if(!ok&&VK!=='tundra'){setStat('Adapter connected; the '+VP.noun+' did not answer standard OBD','on');$('btnConn').textContent='Disconnect';clog('No standard OBD answer. Use the '+(VP.lab||'probe')+' tab to find what the ECU answers.');showView('lab');$('pbNote').textContent='The '+VP.noun+' did not answer standard OBD requests. Tap Probe this vehicle.';$('btnConn').disabled=false;return}
     if(!ok)throw new Error('The adapter answered, but the truck did not. Is the ignition ON (engine running or key on)?');
     const proto=await send('ATDPN');clog('protocol '+proto);
     await scanSupported();
     setStat('Connected — '+t.name,'on');$('btnConn').textContent='Disconnect';
     try{if(cfg.wake==='1'&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
     Object.assign(ast,{voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0});Object.assign(sl,{state:null,session:false,pend:null});multiOK=null;multiFail=0;Object.assign(m6,{session:false,misT:0,misPrev:null,misTot:null,sup:null,misSup:null,conT:Date.now()});live={};liveT={};loadSong();maintOnConnect();
-    polling=true;poll();vehCheck();
+    polling=true;poll();
   }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
   $('btnConn').disabled=false}
 async function disconnect(dropped){
   polling=false;const t=elm.t;elm.t=null;if(elm.wait){const w=elm.wait;elm.wait=null;w('')}
   try{t&&await t.close()}catch(e){}
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
-  setStat(dropped?'Connection lost':'Not connected','');if(dropped)speak('lost','O B D connection lost.',0);tripSummary();saveDrive();$('btnConn').textContent='Connect';saveTrip()}
+  setStat(dropped?'Connection lost':'Not connected','');if(dropped)speak('lost','O B D connection lost.',0);tripSummary();saveDrive();$('btnConn').textContent='Connect';saveTrip();logStop(true)}
 $('btnConn').onclick=()=>{audioUnlock();elm.t?disconnect():connect()};
 
 async function scanSupported(){
@@ -936,7 +732,7 @@ async function readPid(code){
   const x=pick(parse(await send('01'+code)),0x41);
   if(x&&x.data[1]===parseInt(code,16)&&x.data.length>=2){live[code]=P[code].f(x.data.slice(2));liveT[code]=Date.now();if(code==='0D')onSpeed(live[code])}}
 /* data length of each mode-01 PID, needed to split a combined (multi-PID) answer */
-const PLEN={'03':2,'04':1,'05':1,'06':1,'07':1,'08':1,'09':1,'0A':1,'0B':1,'0C':2,'0D':1,'0E':1,'0F':1,'10':2,'11':1,'1F':2,'21':2,'23':2,'2E':1,'2F':1,'31':2,'33':1,'42':2,'43':2,'44':2,'45':1,'46':1,'4C':1,'52':1,'5C':1,'5E':2,'A6':4};
+const PLEN={'03':2,'04':1,'05':1,'06':1,'07':1,'08':1,'09':1,'0A':1,'0B':1,'0C':2,'0D':1,'0E':1,'0F':1,'10':2,'11':1,'1F':2,'21':2,'23':2,'2E':1,'2F':1,'31':2,'33':1,'42':2,'43':2,'44':2,'45':1,'46':1,'4C':1,'5C':1,'5E':2,'A6':4};
 let multiOK=null,multiFail=0;
 /* SAE J1979 lets one mode-01 request carry up to six PIDs; one round trip instead of six */
 async function readMulti(codes){
@@ -952,8 +748,7 @@ async function poll(){
     if(multiOK!==false&&fast.length){
       const batch=fast.slice(0,6);const sc=slowNext.length?slowNext[slowI%slowNext.length]:null;if(sc&&PLEN[sc]&&batch.length<6&&!batch.includes(sc))batch.push(sc);
       const ok=await readMulti(batch);
-      if(sc&&batch.includes(sc))slowI++; // always move on, so one quirky slow PID can't keep failing the combined request
-      if(ok){multiOK=true;multiFail=0}
+      if(ok){multiOK=true;multiFail=0;if(sc&&batch.includes(sc))slowI++}
       else{multiFail++;if(multiOK!==true||multiFail>=3){multiOK=false;clog('Combined requests not supported; using one PID per request.')}for(const c of fast)await readPid(c)}}
     else for(const c of FAST)if(supported.has(c))await readPid(c);
     if(await startWatch())continue;
@@ -1062,7 +857,7 @@ function tick(dt){
   if(lph!=null&&lph>0.05){const gph=lph/3.78541*(1+cfg.mpgCor/100);gphNow=gph;mpgNow=kph>2?(kph*KM2MI)/gph:0}else{mpgNow=null;gphNow=lph!=null?0:null}
   if(kph<1&&live['0C']){hist.rpmIdle.push(live['0C']);if(hist.rpmIdle.length>120)hist.rpmIdle.shift()}
   if(live['05']!=null)hist.cool.push([trip.sec,live['05']]);if(hist.cool.length>600)hist.cool.shift();
-  alertsTick(dt);startTick();extraTick(dt);atfTick();
+  alertsTick(dt);startTick();extraTick(dt);
   if(logging)logRow();
   if(Date.now()-saveT>10000){saveT=Date.now();saveTrip()}}
 function saveTrip(){store.set('trip',trip);if(odo)store.set('odo',odo)}
@@ -1095,7 +890,7 @@ function tileHTML(code){
     if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn'}
   if(na)cls+=' na';
   return`<div class="${cls}"${code==='MPG'?' data-fuelu="1" role="button" tabindex="0" style="cursor:pointer"':''}><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
-function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!VP.tilesHide.includes(c)).filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F','52'].includes(c))).map(tileHTML).join('')}
+function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F'].includes(c))).map(tileHTML).join('')}
 function alerts(){
   const a=[],wF=x=>cfg.units==='us'?x:(x-32)*5/9,U=cfg.units==='us'?'°F':'°C';
   if(live['05']!=null){const c=disp('05',live['05'])[0];if(c>=wF(cfg.cool))a.push(['','Coolant HOT: '+c.toFixed(0)+U+'. Pull over safely and let it idle or shut off.'])}
@@ -1224,294 +1019,43 @@ $('btnPin').onclick=()=>{const k=$('lSlot').value;slots[k]=labP();store.set('slo
 $('pinList').onclick=e=>{const k=e.target.dataset.unpin;if(!k)return;delete slots[k];delete live[k];store.set('slots',slots);pinNote();render()};pinNote();
 
 /* ---------- log & console ---------- */
-let logging=false, rows=[];const LCOLS=['0C','0D','05','TT','TT2','10','11','04','06','07','08','09','0F','42','2F','52'];
+let logging=false, rows=[];const LCOLS=['0C','0D','05','TT','TT2','10','11','04','06','07','08','09','0F','42','2F'];
 function logRow(){if(rows.length>=50000)return;const tm=trip.fuelL>0.01?(trip.km*KM2MI)/(trip.fuelL/3.78541):null;const g=typeof gearEst!=='undefined'&&gearEst?gearEst:null;
-  rows.push([new Date().toLocaleTimeString(),...LCOLS.map(c=>live[c]==null?'':(+live[c]).toFixed(2)),mpgNow==null?'':mpgNow.toFixed(1),gphNow==null?'':gphNow.toFixed(3),tm==null?'':tm.toFixed(1),g?g.g:'',g?(g.lock?1:0):'',...['FL','FR','RL','RR'].map(k=>live[k]==null?'':live[k].toFixed(1))]);$('logN').textContent=rows.length+' rows'}
+  logSaved=false;rows.push([new Date().toLocaleTimeString(),...LCOLS.map(c=>live[c]==null?'':(+live[c]).toFixed(2)),mpgNow==null?'':mpgNow.toFixed(1),gphNow==null?'':gphNow.toFixed(3),tm==null?'':tm.toFixed(1),g?g.g:'',g?(g.lock?1:0):'',...['FL','FR','RL','RR'].map(k=>live[k]==null?'':live[k].toFixed(1))]);if(rows.length%10===0)logStatus();if(Date.now()-logPT>5000){logPT=Date.now();logPersist()}}
 function csv(){return['time,'+LCOLS.map(c=>c==='TT'?'trans_C':c==='TT2'?'conv_C':P[c].n.replace(/,/g,'')+(P[c].u==='T'?' C':P[c].u==='V'?' kmh':'')).join(',')+',inst_mpg,fuel_gph,trip_mpg,gear,tcc_locked,tire_FL_psi,tire_FR_psi,tire_RL_psi,tire_RR_psi',...rows.map(r=>r.join(','))].join('\n')}
-$('btnLog').onclick=()=>{logging=!logging;$('btnLog').textContent=logging?'Stop logging':'Start logging'};
-$('btnCsv').onclick=async()=>{try{await saveFile('tundra-log-'+new Date().toLocaleDateString().replace(/\//g,'-')+'.csv',new Blob([csv()],{type:'text/csv'}))}catch(e){$('logN').textContent=e&&e.code==='declined'?'Save cancelled':'Save failed; use Copy CSV'}};
+/* the log survives refreshes (kept in this browser's storage) and is saved to a file automatically when logging stops */
+let logSaved=true,logT0=null,logPT=0;
+function logName(){const d=new Date(logT0||Date.now()),z=n=>String(n).padStart(2,'0');return`tundra-log-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.csv`}
+async function logPersist(){try{await idb.op('texts','readwrite',s=>s.put({id:'log:current',rows,saved:logSaved,start:logT0,logging}))}catch(e){}}
+function logStatus(extra){$('logN').textContent=rows.length?`${rows.length} rows${logging?' · logging':''}${logSaved?' · saved':' · not saved yet'}${extra?' · '+extra:''}`:(extra||'')}
+async function logSaveFile(auto){if(!rows.length)return false;
+  try{await saveFile(logName(),new Blob([csv()],{type:'text/csv'}));logSaved=true;await logPersist();logStatus(auto?'saved to Downloads as '+logName():'saved as '+logName());return true}
+  catch(e){logStatus(e&&e.code==='declined'?'save cancelled':'automatic save was blocked: tap Save CSV');return false}}
+async function logStop(auto){if(!logging)return;logging=false;$('btnLog').textContent='Start logging';await logPersist();if(!logSaved)await logSaveFile(auto)}
+$('btnLog').onclick=async()=>{if(logging)return logStop(false);
+  if(rows.length&&logSaved)rows=[];if(!rows.length)logT0=Date.now();logging=true;logSaved=false;$('btnLog').textContent='Stop logging';logStatus();logPersist()};
+$('btnCsv').onclick=()=>logSaveFile(false);
+$('btnLogClear').onclick=async()=>{if(rows.length&&!logSaved&&!await ask('Clear the log?',rows.length+' rows have not been saved to a file yet.'))return;rows=[];logSaved=true;logT0=null;await logPersist();logStatus('cleared')};
+setTimeout(async()=>{try{const r=await idb.op('texts','readonly',s=>s.get('log:current'));if(r&&r.rows&&r.rows.length){rows=r.rows;logSaved=!!r.saved;logT0=r.start||null;logStatus(r.saved?'from last session':'restored from last session; tap Save CSV to keep it')}}catch(e){}},0);
+addEventListener('pagehide',()=>{if(rows.length)logPersist()});
 $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('logN').textContent='Copied '+rows.length+' rows'}catch(e){$('logN').textContent='Copy blocked by browser; use Save CSV'}};
 $('btnRaw').onclick=async()=>{const c=$('rawIn').value.trim().toUpperCase();if(!c||!elm.t)return;if(/^(04|14|2E|31|3B|10|11|27)/.test(c.replace(/\s/g,''))&&!await ask('Send '+c+'?','This is not a read-only request. It can clear data or change module state.'))return;await send(c.replace(/\s/g,''),5000)};
 
-const GV=VP.tid||VK,G_MI=!VP.noMiles,G_HR=!!VP.hours,G_DEFAULT=VP.maint||[];
-/* ---------- maintenance: schedule from the Garage Maintenance Tracker ---------- */
-const TRACKER_URL='https://claude.ai/artifact/8NK4F8Lj8ihAtHUGnncfGo';
-const TRK_AT='Dec 10, 2026';
-/* Copy of the tracker's schedule (intervals, specs, sources). mi = miles, hr = engine hours, mo = months. */
-const TRK={
- tundra:[
-  {id:'tundra-oil',n:'Oil & filter change',mi:10000,mo:12,note:'Toyota: 10k mi/12 mo on 0W-20 synthetic; 5k/6 mo for severe use',spec:'0W-20 synthetic; WIX 57041 (AMSOIL fitment)'},
-  {id:'tundra-rot',n:'Tire rotation',mi:5000,mo:6,note:'Toyota Warranty & Maintenance Guide'},
-  {id:'tundra-cabin',n:'Cabin air filter',mi:30000,mo:36,note:'Toyota Warranty & Maintenance Guide'},
-  {id:'tundra-air',n:'Engine air filter',mi:30000,mo:36,note:'Toyota Warranty & Maintenance Guide'},
-  {id:'tundra-plugs',n:'Spark plugs',mi:120000,mo:144,note:'Toyota Warranty & Maintenance Guide',spec:'DENSO SK20HR11, gap 0.043 in'},
-  {id:'tundra-cool',n:'Coolant',mi:100000,mo:120,note:'Toyota: first at 100k/10 yr, then every 50k/5 yr. Edit the interval after the first change.',spec:'Toyota Super Long Life Coolant'},
-  {id:'tundra-fdiff',n:'Front diff fluid (towing/heavy loads)',mi:15000,mo:18,note:'Toyota requires only if towing, car-top carrier or heavy loads',spec:'LT 75W-85 GL-5, 2.2 qt'},
-  {id:'tundra-rdiff',n:'Rear diff fluid (towing/heavy loads)',mi:30000,mo:36,note:'Toyota requires only if towing or heavy loads',spec:'LT 75W-85 GL-5, 3.8 qt'},
-  {id:'tundra-xfer',n:'Transfer case fluid (towing/dusty)',mi:30000,mo:36,note:'Toyota requires only if towing or dirt/dusty roads',spec:'Transfer Gear Oil LF 75W, 1.6 qt'},
-  {id:'tundra-atf',n:'Transmission fluid (towing/heavy loads)',mi:60000,mo:72,note:'Toyota requires only if towing or heavy loads',spec:'Toyota ATF WS. AMSOIL lists Signature Series Fuel-Efficient ATF'}],
- mustang:[
-  {id:'mustang-oil',n:'Oil & filter change',mi:10000,mo:12,note:'Ford: per oil-life monitor, never over 1 yr/10k mi',spec:'AMSOIL lists SS 5W-50 + EA15K51, 6 qt'},
-  {id:'mustang-rot',n:'Tire rotation',mi:10000,mo:12,note:'Ford: at every oil change'},
-  {id:'mustang-cabin',n:'Cabin air filter',mi:20000,note:'2021 Mustang Owner\'s Manual'},
-  {id:'mustang-air',n:'Engine air filter',mi:30000,note:'2021 Mustang Owner\'s Manual'},
-  {id:'mustang-brake',n:'Brake fluid',mo:36,note:'2021 Mustang Owner\'s Manual: every 3 years'},
-  {id:'mustang-plugs',n:'Spark plugs',mi:100000,note:'2021 Mustang Owner\'s Manual'},
-  {id:'mustang-belt',n:'Accessory drive belt',mi:150000,note:'Ford: inspect at 100k, replace at 150k'},
-  {id:'mustang-atf',n:'Transmission fluid & filter',mi:150000,note:'2021 Mustang Owner\'s Manual',spec:'Motorcraft MERCON ULV (10R80)'},
-  {id:'mustang-cool',n:'Coolant',mi:200000,mo:120,note:'Ford: first at 10 yr/200k, then 5 yr/100k'}],
- civic:[
-  {id:'civic-oil',n:'Oil & filter change',mo:12,note:'Change when the Maintenance Minder shows A or B; Honda says at least once a year',spec:'0W-20; WIX 57356 (AMSOIL fitment), 3.7 qt'},
-  {id:'civic-rot',n:'Tire rotation',note:'Maintenance Minder sub-item 1'},
-  {id:'civic-air',n:'Engine air filter',note:'Maintenance Minder sub-item 2'},
-  {id:'civic-cabin',n:'Cabin (dust & pollen) filter',note:'Maintenance Minder sub-item 2'},
-  {id:'civic-cvt',n:'CVT fluid',note:'Maintenance Minder sub-item 3',spec:'Honda HCF-2 only'},
-  {id:'civic-plugs',n:'Spark plugs',note:'Maintenance Minder sub-item 4'},
-  {id:'civic-cool',n:'Coolant',note:'Maintenance Minder sub-item 5',spec:'Honda Long-Life Type 2'},
-  {id:'civic-brake',n:'Brake fluid',mo:36,note:'Honda: every 3 years regardless of the Minder',spec:'DOT 3'}],
- is350:[
-  {id:'is350-oil',n:'Oil & filter change',mi:10000,mo:12,note:'2024 Lexus IS Warranty & Services Guide',spec:'0W-20; WIX 57047 or 57173 (AMSOIL fitment), ~6 qt RWD / 6.8 AWD'},
-  {id:'is350-rot',n:'Tire rotation',mi:5000,mo:6,note:'2024 Lexus IS Warranty & Services Guide'},
-  {id:'is350-cabin',n:'Cabin air filter',mi:10000,mo:12,note:'2024 Lexus IS Warranty & Services Guide'},
-  {id:'is350-air',n:'Engine air filter',mi:30000,mo:36,note:'2024 Lexus IS Warranty & Services Guide'},
-  {id:'is350-brake',n:'Brake fluid',mi:30000,mo:36,note:'2024 Lexus IS Warranty & Services Guide'},
-  {id:'is350-plugs',n:'Spark plugs',mi:60000,mo:72,note:'2024 Lexus IS Warranty & Services Guide',spec:'DENSO FK20HBR8, gap 0.031 in'},
-  {id:'is350-cool',n:'Coolant',mi:100000,mo:120,note:'Lexus: first at 100k mi / 120 mo, then every 50k mi / 60 mo. Edit the interval after the first change.'},
-  {id:'is350-diff',n:'Diff fluid (towing/heavy loads)',mi:15000,mo:18,note:'Lexus requires only if towing, car-top carrier or heavy loads'}],
- quad:[
-  {id:'quad-oil',n:'Engine oil, filter & strainer',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'10W-40 ATV/UTV (AMSOIL fitment)'},
-  {id:'quad-fgear',n:'Front gear case oil',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'AMSOIL lists Severe Gear 75W-90, 0.3 qt'},
-  {id:'quad-rgear',n:'Rear gear case oil',mi:1000,hr:100,mo:12,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 12 mo / 1,000 mi',spec:'AMSOIL lists Severe Gear 75W-90, 0.26 qt'},
-  {id:'quad-plug',n:'Spark plug (inspect/replace)',mi:2000,hr:100,mo:24,note:'CFMOTO CForce 500 Owner\'s Manual: 100 hrs / 24 mo / 2,000 mi',spec:'NGK DCPR8E, gap 0.8–0.9 mm'},
-  {id:'quad-coolant',n:'Coolant (change)',mi:4000,hr:200,mo:24,note:'CFMOTO: 200 hrs / 24 mo / 4,000 mi',spec:'AMSOIL lists Powersports Antifreeze, 2.01 qt'},
-  {id:'quad-cooltest',n:'Test coolant strength',mi:500,hr:50,mo:6,note:'CFMOTO: 50 hrs / 6 mo / 500 mi'},
-  {id:'quad-air',n:'Air filter (inspect)',mi:500,hr:50,note:'CFMOTO: 50 hrs / 500 mi; more often in dust'},
-  {id:'quad-belt',n:'CVT drive belt (inspect)',mi:1000,hr:50,mo:12,note:'CFMOTO: 50 hrs / 12 mo; newer manual lists 100 hrs / 1,000 mi. Using the stricter of each.'},
-  {id:'quad-brake',n:'Brake fluid',mi:1000,hr:200,mo:24,note:'CFMOTO: inspect at 200 hrs / 1,000 mi; change every 2 years',spec:'DOT 3 or DOT 4'},
-  {id:'quad-valve',n:'Valve clearance (inspect)',mi:2000,hr:100,note:'CFMOTO: 100 hrs / 2,000 mi; dealer service'}],
- zeroturn:[
-  {id:'zt-oil',n:'Oil & filter change',hr:50,mo:12,note:'Cub Cadet: every 50 hrs. Kawasaki: oil 100 hrs or yearly, filter 200 hrs; first change at 8 hrs',spec:'AMSOIL 10W-30 Small Engine; ~2.2 qt w/ filter'},
-  {id:'zt-air',n:'Air filter element (replace)',hr:100,mo:12,note:'Cub Cadet: 100 hrs. Kawasaki: replace paper element 200 hrs or yearly'},
-  {id:'zt-pre',n:'Clean & re-oil pre-cleaner',hr:25,note:'Cub Cadet zero-turn schedule'},
-  {id:'zt-fuel',n:'Fuel filter',hr:100,note:'Cub Cadet zero-turn schedule'},
-  {id:'zt-plug',n:'Spark plugs (check & gap)',hr:100,mo:12,note:'Cub Cadet: every 100 hrs and before storage; Kawasaki: clean & re-gap every 100 hrs'},
-  {id:'zt-fins',n:'Clean engine cooling fins',hr:25,note:'Cub Cadet zero-turn schedule'},
-  {id:'zt-grease',n:'Grease front pivot & caster axles',hr:10,note:'Cub Cadet zero-turn schedule'},
-  {id:'zt-deck',n:'Grease deck wheels',hr:50,note:'Cub Cadet zero-turn schedule'},
-  {id:'zt-batt',n:'Clean battery terminals',hr:10,note:'Cub Cadet zero-turn schedule'}]};
-/* Unused AMSOIL purchases in the tracker on that date ('' = not assigned to a vehicle) */
-const TRK_PARTS={
- tundra:['Signature Series Fuel-Efficient Synthetic ATF','OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57041'],
- civic:['OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57356','Synthetic CVT Fluid'],
- is350:['OE 0W-20 Synthetic Motor Oil','WIX Oil Filter 57047','WIX Oil Filter 57173'],
- mustang:['Signature Series 5W-50 Synthetic Motor Oil','AMSOIL Oil Filter EA15K51'],
- quad:['SEVERE GEAR 75W-90','10W-40 Synthetic ATV/UTV Motor Oil'],
- zeroturn:['10W-30 Synthetic Small Engine Oil'],
- '':['Passenger Car & Light Truck Antifreeze & Coolant','SEVERE GEAR 75W-90','OE 0W-20 Synthetic Motor Oil','DOT 3 and DOT 4 Synthetic Brake Fluid','WIX Oil Filter WL10090']};
-/* which product a service uses; inspections, cleaning, greasing and rotations use none (same rules as the tracker) */
-const PARTMAP=[[/inspect|test |check|clean|grease|rotat|torque/i,null],[/diff|gear case|differential|axle fluid/i,/gear|differential/i],[/transfer case/i,/transfer case|gear/i],
- [/transmission|\batf\b/i,/\batf\b|transmission/i],[/cvt fluid/i,/cvt/i],[/brake fluid/i,/brake fluid/i],[/coolant/i,/antifreeze|coolant/i],
- [/oil/i,/motor oil|engine oil|oil filter|small engine oil/i],[/air filter|cabin|pollen/i,/air filter|cabin/i],[/spark plug/i,/spark plug/i],[/fuel filter/i,/fuel filter/i],[/belt/i,/belt/i]];
-function partRx(n){for(const[a,b]of PARTMAP)if(a.test(n||''))return b;return null}
-function snapHave(n){const rx=partRx(n);if(!rx)return false;let live=null;try{live=JSON.parse(localStorage.getItem('garage.parts')||'null')}catch(e){}
-  const src=live?[...(live[GV]||[]),...(live['']||[])]:[...(TRK_PARTS[GV]||[]),...TRK_PARTS['']];return src.some(p=>rx.test(p))}
-const haveOf=m=>m.have??snapHave(m.n);
-/* match an older list item to a tracker item by what the service is */
-const KEYS=[['oil',/oil (&|and) filter|oil change|engine oil/i],['rot',/rotat/i],['cabin',/cabin/i],['air',/engine air|air filter/i],['plug',/spark plug/i],['cool',/^(engine )?coolant/i],['brake',/brake fluid/i],['fdiff',/front diff/i],['rdiff',/rear diff|rear axle/i],['xfer',/transfer case/i],['atf',/transmission fluid|\batf\b/i]];
-const keyOf=n=>(KEYS.find(k=>k[1].test(n||''))||[])[0];
-const trkList=()=>(TRK[GV]||[]).map(t=>({tid:t.id,n:t.n,mi:t.mi??null,hr:t.hr??null,mo:t.mo??null,note:t.note||'',spec:t.spec||''}));
-const TRI='<svg class="tri" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Overdue, parts not purchased" style="vertical-align:-3px;margin-right:4px"><title>Overdue and no parts purchased</title><path d="M12 2.5 23 21.5H1z" fill="#f5c400" stroke="#7a5f00" stroke-width="1.2" stroke-linejoin="round"/><rect x="10.9" y="8.5" width="2.2" height="7" rx="1" fill="#1a1a1a"/><circle cx="12" cy="18.2" r="1.3" fill="#1a1a1a"/></svg>';
-let maint=store.get('maint',null)||(TRK[GV]?trkList():G_DEFAULT.map(x=>({...x})));
-let hrs=store.get('hours',null);
+/* ---------- maintenance ---------- */
+let maint=store.get('maint',[{n:'Engine oil & filter'},{n:'Tire rotation'},{n:'Engine air filter'},{n:'Cabin air filter'},{n:'Brake fluid'},{n:'Coolant'},{n:'Transmission fluid'},{n:'Front & rear differential oil'},{n:'Transfer case oil'},{n:'Spark plugs'}]);
 function odoMi(){return odo?(odo.km*KM2MI):null}
-const ymd=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function maintState(m){const o=odoMi(),out=[];let over=false;
-  if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${Math.round(-left).toLocaleString()} mi ago</span>`:`${Math.round(left).toLocaleString()} mi left`)}
-  if(m.hr&&m.lastHr!=null&&hrs!=null){const left=m.hr-(hrs-m.lastHr);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${+(-left).toFixed(1)} hr ago</span>`:`${+left.toFixed(1)} hr left`)}
-  if(m.mo&&m.lastD){const left=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);if(left<=0)over=true;out.push(left<=0?`<span class="pill no">Due ${-left} days ago</span>`:`${left} days left`)}
-  const parts=!!partRx(m.n),need=over&&parts&&!haveOf(m);
-  return{over,need,parts,html:out.join('<br>')||`<span class="pill na">${m.mi||m.hr||m.mo?'enter last done':'dash reminder'}</span>`}}
-function renderMaint(){
-  $('mtab').tHead.innerHTML=`<tr><th>Item</th>${G_MI?'<th class="num">Every (mi)</th>':''}${G_HR?'<th class="num">Every (hr)</th>':''}<th class="num">Every (months)</th><th>Last done (${[G_MI&&'mi',G_HR&&'hr','date'].filter(Boolean).join(' / ')})</th><th>Status</th><th>Parts</th><th></th></tr>`;
-  let needN=0;
-  $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{const s=maintState(m);if(s.need)needN++;
-    return`<tr${s.need?' style="background:rgba(245,196,0,.10)"':''}><td>${s.need?TRI:''}${esc(m.n)}${m.spec?`<div class="muted small">Spec: ${esc(m.spec)}</div>`:''}${m.note?`<div class="muted small">${esc(m.note)}</div>`:''}</td>`+
-    (G_MI?`<td class="num"><input data-i="${i}" data-k="mi" type="number" value="${m.mi??''}" style="width:100px"></td>`:'')+
-    (G_HR?`<td class="num"><input data-i="${i}" data-k="hr" type="number" value="${m.hr??''}" style="width:80px"></td>`:'')+
-    `<td class="num"><input data-i="${i}" data-k="mo" type="number" value="${m.mo??''}" style="width:80px"></td><td>`+
-    (G_MI?`<input data-i="${i}" data-k="lastMi" type="number" placeholder="mi" value="${m.lastMi!=null?Math.round(m.lastMi):''}" style="width:110px"> `:'')+
-    (G_HR?`<input data-i="${i}" data-k="lastHr" type="number" step="0.1" placeholder="hr" value="${m.lastHr??''}" style="width:90px"> `:'')+
-    `<input data-i="${i}" data-k="lastD" type="date" value="${esc(m.lastD||'')}" style="width:150px"></td><td>${s.html}${s.need?'<div class="small" style="color:#b08900;font-weight:700;margin-top:2px">Overdue, parts not bought</div>':''}</td>`+
-    `<td>${s.parts?`<label class="small" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer"><input type="checkbox" data-i="${i}" data-k="have" ${haveOf(m)?'checked':''} style="width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none"> On hand</label>`:'<span class="muted small">none needed</span>'}</td>`+
-    `<td style="white-space:nowrap"><button data-done="${i}">Done today</button> <button data-del="${i}" aria-label="Remove">✕</button></td></tr>`}).join('');
-  $('mPartsNote').innerHTML=needN?`${TRI}<b>${needN} overdue service${needN>1?'s':''} with no parts bought.</b> Tick "On hand" if you have them.`:'';
-  if($('hrVal'))$('hrVal').textContent=hrs!=null?(+hrs).toLocaleString()+' hr':'not set'}
+function renderMaint(){const o=odoMi();
+  $('mtab').tBodies[0].innerHTML=maint.map((m,i)=>{let st='<span class="pill na">set interval</span>';
+    if((m.mi||m.mo)&&(m.lastMi!=null||m.lastD)){let due=[];if(m.mi&&m.lastMi!=null&&o!=null){const left=m.mi-(o-m.lastMi);due.push(left<=0?`<span class="pill no">Due ${Math.round(-left)} mi ago</span>`:`${Math.round(left).toLocaleString()} mi left`)}
+      if(m.mo&&m.lastD){const left=Math.round((new Date(m.lastD).getTime()+m.mo*30.44*864e5-Date.now())/864e5);due.push(left<=0?`<span class="pill no">Due ${-left} days ago</span>`:`${left} days left`)}st=due.join('<br>')||st}
+    return`<tr><td>${esc(m.n)}${m.note?`<div class="muted small">${esc(m.note)}</div>`:''}</td><td class="num"><input data-i="${i}" data-k="mi" type="number" value="${m.mi??''}" style="width:100px"></td><td class="num"><input data-i="${i}" data-k="mo" type="number" value="${m.mo??''}" style="width:80px"></td>
+    <td><input data-i="${i}" data-k="lastMi" type="number" placeholder="mi" value="${m.lastMi!=null?Math.round(m.lastMi):''}" style="width:110px"> <input data-i="${i}" data-k="lastD" type="date" value="${esc(m.lastD||'')}" style="width:150px"></td><td>${st}</td><td style="white-space:nowrap"><button data-done="${i}">Done today</button> <button data-del="${i}" aria-label="Remove">✕</button></td></tr>`}).join('')}
 $('mtab').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(!k)return;const m=maint[+t.dataset.i];
-  m.mtime=Date.now();if(k==='have')m.have=t.checked;else if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:((k==='lastMi'||k==='lastHr')&&v===0?0:null)}store.set('maint',maint);renderMaint();gaSoon()});
+  if(k==='lastD')m.lastD=t.value||null;else{const v=parseFloat(t.value);m[k]=v>0?v:(k==='lastMi'&&v===0?0:null)}store.set('maint',maint);renderMaint()});
 $('mtab').addEventListener('click',async e=>{const t=e.target;
-  if(t.dataset.done){const m=maint[+t.dataset.done];
-    if(G_MI&&!G_HR&&odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
-    if(G_HR&&hrs==null&&!await ask('No hour meter set','Enter the hour-meter reading on this tab first so hour tracking works. Save the date only?'))return;
-    if(G_MI)m.lastMi=odoMi();if(G_HR)m.lastHr=hrs;m.lastD=ymd();if(partRx(m.n))m.have=false;m.mtime=Date.now();gaLog(m);store.set('maint',maint);renderMaint();gaSoon()}
-  if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){gaTomb(maint[+t.dataset.del]);maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint();gaSoon()}}});
-if($('btnHr'))$('btnHr').onclick=()=>{const v=parseFloat($('hrIn').value);if(!(v>=0))return;hrs=v;store.set('hours',hrs);$('hrIn').value='';renderMaint()};
-$('btnTrk').onclick=async()=>{if(!TRK[GV])return;
-  if(!await ask('Load schedule from Garage tracker?','Adds or updates the intervals, specs and notes from your Garage Maintenance Tracker (copied '+TRK_AT+'). Last-done mileage, hours and dates stay as they are. Items you added yourself are kept.'))return;
-  for(const t of trkList()){const k=keyOf(t.n),ex=maint.find(m=>m.tid===t.tid)||maint.find(m=>m.n.toLowerCase()===t.n.toLowerCase())||(k&&maint.filter(m=>!m.tid&&keyOf(m.n)===k).length===1?maint.find(m=>!m.tid&&keyOf(m.n)===k):null);
-    if(ex){Object.assign(ex,{mtime:Date.now(),tid:t.tid,n:t.n,mi:t.mi,hr:t.hr,mo:t.mo,note:t.note,spec:t.spec});}else maint.push({...t,mtime:Date.now()})}
-  store.set('maint',maint);renderMaint()};
-
-/* ---------- Service tab for vehicles other than the Tundra ---------- */
-const SVC={
- mustang:{t:'2021 Ford Mustang EcoBoost',s:'2.3L EcoBoost I4 turbo · 10R80 10-speed automatic',rows:[
-  ['Engine oil','Ford lists <b>6 qt SAE 5W-30 with filter</b> for the 2.3L EcoBoost, 10,000-mile maximum interval. AMSOIL\'s fitment for your engine code lists Signature Series 5W-50 and filter EA15K51, which is what your orders show.'],
-  ['Automatic transmission (10R80)','Motorcraft <b>MERCON ULV</b> only. Fluid and filter every 150,000 mi.'],
-  ['Oil-change timing','Follow the Intelligent Oil-Life Monitor, never over 1 year or 10,000 mi. Reset the monitor after each change.'],
-  ['Brake fluid','Every 3 years.'],
-  ['Tires','Use the cold pressures on the driver\'s door-jamb label.']],
-  src:'Ford 2021 Mustang Technical Specifications; 2021 Mustang Owner\'s Manual (Normal Scheduled Maintenance); AMSOIL fitment lookup.',
-  links:[['Ford 2021 Mustang tech specs (PDF)','https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/mustang/2021-Mustang-Tech-Specs.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
- civic:{t:'2020 Honda Civic',s:'1.5L turbo I4 (L15B) · CVT',rows:[
-  ['Engine oil','Honda Genuine 0W-20 or API premium-grade 0W-20. <b>3.7 qt with filter</b> (3.4 qt without). Filter: WIX 57356 per AMSOIL fitment.'],
-  ['CVT fluid','<b>Honda HCF-2 only.</b> It isn\'t interchangeable with other CVT fluids.'],
-  ['Coolant','Honda Long-Life Antifreeze/Coolant Type 2, 50/50 with distilled water.'],
-  ['Brake fluid','Honda Heavy Duty Brake Fluid DOT 3. Every 3 years.'],
-  ['Maintenance Minder','Main code A = oil change; B = oil, filter and inspections. Sub-items: 1 rotate tires · 2 engine air and dust/pollen filters, drive belt · 3 CVT fluid · 4 spark plugs, valve clearance · 5 coolant · 7 brake fluid. Log the work here and reset the Minder in the car.'],
-  ['Tires','Use the cold pressures on the driver\'s door-jamb label. They differ by wheel size.']],
-  src:'Honda owner\'s manual, Vehicle Specifications for 1.5L models; Honda Maintenance Minder; AMSOIL fitment in your tracker.',
-  links:[['2020 Civic Sedan owner\'s manual (PDF)','https://techinfo.honda.com/rjanisis/pubs/OM/AH/ATBA2020OM/enu/ATBA2020OM.pdf'],['2020 Civic Hatchback owner\'s manual (PDF)','https://techinfo.honda.com/rjanisis/pubs/OM/AH/ATGG2020OM/enu/ATGG2020OM.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
- is350:{t:'2024 Lexus IS 350',s:'3.5L V6 (2GR-FKS)',rows:[
-  ['Engine oil','<b>SAE 0W-20.</b> 5W-20 only as an emergency top-up, then back to 0W-20 at the next change. About <b>6.0 qt with filter on RWD, 6.8 qt on AWD</b> (reference amounts: fill close, then check the dipstick). Filter: WIX 57047 or 57173 per AMSOIL fitment.'],
-  ['Spark plugs','DENSO <b>FK20HBR8</b> iridium, gap 0.031 in (0.8 mm). Don\'t adjust the gap. Replace every 60,000 mi / 72 months.'],
-  ['Schedule','Oil and cabin filter every 10,000 mi / 12 months; tire rotation every 5,000 mi / 6 months.'],
-  ['Tires','Use the cold pressures on the driver\'s door-jamb label.']],
-  src:'Lexus IS owner\'s manual specifications (2GR-FKS); Lexus dealer oil-capacity guide; 2024 Lexus IS Warranty & Services Guide.',
-  links:[['2024 IS 350 Warranty & Services Guide (PDF)','https://assets.sia.toyota.com/publications/en/omms-s/L-MMS-24IS350300/pdf/L-MMS-24IS350300.pdf'],['NHTSA recall lookup (VIN)','https://www.nhtsa.gov/recalls']]},
- quad:{t:'2021 CFMOTO CForce 500',s:'CF500-2A · 493cc single · CVT',rows:[
-  ['Engine oil','SAE 10W-40 four-stroke ATV/UTV oil. Oil, filter and strainer every 100 hr / 12 months / 1,000 mi.'],
-  ['Front gear case','75W-90 gear oil, about 0.3 qt (AMSOIL fitment).'],
-  ['Rear gear case','75W-90 gear oil, about 0.26 qt (AMSOIL fitment).'],
-  ['Coolant','Powersports antifreeze, about 2.01 qt (AMSOIL fitment). Change every 200 hr / 24 months / 4,000 mi; test strength every 50 hr / 6 months.'],
-  ['Brake fluid','DOT 3 or DOT 4. Change every 2 years.'],
-  ['Spark plug','NGK <b>DCPR8E</b>, gap 0.8–0.9 mm (0.031–0.035 in).'],
-  ['Tires','Use the pressures on the ATV\'s tire label or in the owner\'s manual, with a low-pressure (0–15 psi) gauge.']],
-  src:'CFMOTO CForce 500 owner\'s manual intervals (in your tracker); CFMOTO CF500 service manual (spark plug); AMSOIL fitment.',
-  links:[['CPSC recall search (ATVs)','https://www.cpsc.gov/Recalls']]},
- zeroturn:{t:'Cub Cadet Ultima Z2 54P',s:'Kawasaki 726cc V-twin · Hydro-Gear EZT-2200 transmissions',rows:[
-  ['Engine oil','SAE 10W-30 (AMSOIL Small Engine 10W-30 is what you buy). Cub Cadet lists <b>2.1 qt</b> engine oil capacity. Change every 50 hr; first change on a new engine at 8 hr (Kawasaki).'],
-  ['Air cleaner','Clean and re-oil the foam pre-cleaner every 25 hr; replace the paper element every 100 hr or yearly.'],
-  ['Spark plugs','Check and re-gap every 100 hr and before storage.'],
-  ['Greasing','Front pivot and caster axles every 10 hr; deck wheels every 50 hr.'],
-  ['Other','Clean the engine cooling fins every 25 hr, battery terminals every 10 hr, fuel filter every 100 hr.']],
-  src:'Cub Cadet Ultima Z2 54P specifications and zero-turn maintenance schedule; Kawasaki FR-series engine schedule (in your tracker).',
-  links:[['Cub Cadet Ultima Z2 54P specs','https://www.landmsupply.com/cub-cadet-ultima-series-z2-54p-zero-turn-54-inch']]}};
-function renderSvcGen(){const el=$('svcGen');if(!el)return;const d=SVC[GV];
-  const trk=`<div class="row"><a href="${TRACKER_URL}" target="_blank" rel="noopener"><button class="pri">Open Garage Maintenance Tracker</button></a><button id="svcGoMaint">Maintenance schedule</button></div>`;
-  el.innerHTML=d?`<div class="card"><h2>${esc(d.t)}</h2><div class="muted small">${esc(d.s)}</div>${trk}</div>
-  <div class="card" style="margin-top:12px"><h2>Fluids, capacities and specs</h2><div style="overflow-x:auto"><table><tbody>${d.rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="muted small">Sources: ${esc(d.src)}</p><div class="row">${d.links.map(l=>`<a href="${l[1]}" target="_blank" rel="noopener"><button>${esc(l[0])}</button></a>`).join('')}</div></div>`
-  :`<div class="card"><h2>Service information</h2><p class="small">No saved specs for this vehicle. Use its owner's manual, and check recalls by VIN at nhtsa.gov/recalls.</p>${trk}</div>`;
-  $('svcGoMaint').onclick=()=>showView('trip')}
-renderSvcGen();
-/* ---------- garage.json sync core (shared by the Garage tracker and the OBD app) ----------
-   One file, woodser1765-lab/garage-data/garage.json, holds every record keyed by id.
-   Each record carries mtime (ms). Merging keeps the newer copy of each record; a
-   deletion is a tombstone in "deleted" ("col/id": ms) and wins over older copies. */
-const GS={owner:'woodser1765-lab',repo:'garage-data',path:'garage.json',branch:'main'};
-const GS_COLS=['items','tasks','logs','purchases'];
-function gsEmpty(){return{schema:1,updatedAt:0,items:{},tasks:{},logs:{},purchases:{},deleted:{}}}
-function gsNorm(d){const o=gsEmpty();if(!d||typeof d!=='object')return o;GS_COLS.forEach(c=>{const v=d[c];if(v&&typeof v==='object')for(const k in v){if(v[k]&&typeof v[k]==='object')o[c][k]={...v[k],id:k}}});if(d.deleted&&typeof d.deleted==='object')for(const k in d.deleted){const t=+d.deleted[k];if(t>0)o.deleted[k]=t}o.updatedAt=+d.updatedAt||0;return o}
-function gsMerge(a,b){a=gsNorm(a);b=gsNorm(b);const o=gsEmpty();
-  for(const c of GS_COLS){for(const id of new Set([...Object.keys(a[c]),...Object.keys(b[c])])){const x=a[c][id],y=b[c][id];o[c][id]=!x?y:!y?x:((+y.mtime||0)>(+x.mtime||0)?y:x)}}
-  for(const k of new Set([...Object.keys(a.deleted),...Object.keys(b.deleted)])){const t=Math.max(a.deleted[k]||0,b.deleted[k]||0);o.deleted[k]=t;const i=k.indexOf('/'),c=k.slice(0,i),id=k.slice(i+1);const r=o[c]&&o[c][id];if(r&&(+r.mtime||0)<=t)delete o[c][id]}
-  o.updatedAt=Math.max(a.updatedAt,b.updatedAt);return o}
-function gsCanon(d){d=gsNorm(d);const s=v=>Array.isArray(v)?v.map(s):v&&typeof v==='object'?Object.keys(v).sort().reduce((m,k)=>(m[k]=s(v[k]),m),{}):v;const x=s(d);delete x.updatedAt;return JSON.stringify(x)}
-const gsSame=(a,b)=>gsCanon(a)===gsCanon(b);
-const gsText=d=>JSON.stringify({...gsNorm(d),updatedAt:Date.now()},null,1);
-function gsParse(t){try{return gsNorm(JSON.parse(t))}catch(e){throw new Error('garage.json is not valid JSON')}}
-
-/* ---------- sync with the Garage tracker through garage.json on GitHub (needs a token on this device) ---------- */
-const gaPat=()=>{try{return localStorage.getItem('garage.pat')||''}catch(e){return''}};
-let gaBusy=false,gaTimer=null;
-function gaShow(t,msg){const el=$('gaStat');if(el){el.textContent=msg;el.dataset.t=t}}
-const gaB64=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
-const gaUnB64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
-const gaHdr=pat=>({Authorization:'Bearer '+pat,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
-const GA_URL=`https://api.github.com/repos/${GS.owner}/${GS.repo}`;
-function gaErr(msg,extra){const e=new Error(msg);Object.assign(e,extra||{});return e}
-async function gaGet(pat){
-  const r=await fetch(`${GA_URL}/contents/${GS.path}?ref=${GS.branch}`,{headers:gaHdr(pat),cache:'no-store'});
-  if(r.status===401)throw gaErr('GitHub rejected the token. Paste a new one under Set up sync.');
-  if(r.status===404){const rr=await fetch(GA_URL,{headers:gaHdr(pat),cache:'no-store'});
-    if(!rr.ok)throw gaErr('This token can\'t see the garage-data repo. Give it access to garage-data.');return{doc:null,sha:null}}
-  if(!r.ok)throw gaErr('GitHub answered '+r.status+' when reading.');
-  const j=await r.json();return{doc:gsParse(gaUnB64(j.content||'')),sha:j.sha}}
-async function gaPut(pat,doc,sha){
-  const body={message:'OBD app sync ('+GV+')',content:gaB64(gsText(doc)),branch:GS.branch};if(sha)body.sha=sha;
-  const r=await fetch(`${GA_URL}/contents/${GS.path}`,{method:'PUT',headers:{...gaHdr(pat),'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(r.status===409||r.status===422)throw gaErr('conflict',{conflict:true});
-  if(r.status===403||r.status===404)throw gaErr('The token can read but not save. Set Contents to Read and write for garage-data.');
-  if(!r.ok)throw gaErr('GitHub answered '+r.status+' when saving.')}
-const gaUnit=it=>(it&&it.unit)||(G_MI?'mi':'hr');
-function gaLog(m){const it=null,unit=G_MI?'mi':'hr',o=odoMi();const logs=store.get('glogs',[]);
-  logs.push({id:'app'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),itemId:GV,date:ymd(),
-    reading:unit==='hr'?(hrs!=null?+hrs:null):(o!=null?Math.round(o):null),reading2:G_MI&&G_HR&&hrs!=null?+hrs:null,
-    work:[m.n],cost:null,by:'Me',products:'',notes:'Logged in the OBD app',mtime:Date.now()});store.set('glogs',logs)}
-function gaTomb(m){if(!m||!m.tid)return;const d=store.get('gdel',{});d['tasks/'+m.tid]=Date.now();store.set('gdel',d)}
-function gaLocalDoc(remote){
-  const d=gsEmpty(),it=remote&&remote.items[GV],unit=gaUnit(it);
-  for(const m of maint){
-    if(!m.tid){m.tid='app-'+GV+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);m.mtime=Date.now()}
-    if(!(m.mtime>0))continue; /* only what this device changed; the tracker's copy wins otherwise */
-    const prev=(remote&&remote.tasks[m.tid])||{};
-    const t={...prev,id:m.tid,itemId:GV,name:m.n,note:m.note||'',spec:m.spec||'',intervalMonths:m.mo??null,lastDate:m.lastD||'',partsOnHand:m.have===true,mtime:m.mtime};
-    if(unit==='hr'){t.intervalDist=m.hr??null;t.lastReading=m.lastHr??null}
-    else{t.intervalDist=m.mi??null;t.lastReading=m.lastMi??null;if(G_HR){t.intervalDist2=m.hr??null;t.lastReading2=m.lastHr??null}}
-    d.tasks[m.tid]=t}
-  if(it){const o={...it};let ch=false;const om=odoMi();
-    if(unit==='hr'){if(hrs!=null&&(o.reading==null||+hrs>+o.reading)){o.reading=+hrs;ch=true}}
-    else{if(om!=null&&(o.reading==null||om>+o.reading+1)){o.reading=Math.round(om);ch=true}
-      if(G_HR&&hrs!=null&&(o.reading2==null||+hrs>+o.reading2)){o.reading2=+hrs;ch=true}}
-    if(ch){o.readingDate=ymd();o.mtime=Date.now();d.items[GV]=o}}
-  const dl=store.get('gdel',{});for(const k in dl)d.deleted[k]=dl[k];
-  for(const l of store.get('glogs',[]))d.logs[l.id]=l;
-  return d}
-function gaApply(m){
-  const it=m.items[GV],unit=gaUnit(it),byTid=new Map(maint.filter(x=>x.tid).map(x=>[x.tid,x]));
-  for(const t of Object.values(m.tasks)){if(t.itemId!==GV)continue;
-    let x=byTid.get(t.id);const tm=+t.mtime||0;if(x&&(x.mtime||0)>tm)continue;
-    if(!x){x={tid:t.id};maint.push(x)}
-    Object.assign(x,{n:t.name||x.n||'Service',note:t.note||'',spec:t.spec||'',mo:t.intervalMonths??null,lastD:t.lastDate||null,mtime:tm,have:t.partsOnHand?true:(x.have===false?false:undefined)});
-    if(unit==='hr'){x.hr=t.intervalDist??null;x.lastHr=t.lastReading??null}
-    else{x.mi=t.intervalDist??null;x.lastMi=t.lastReading??null;if(G_HR){x.hr=t.intervalDist2??null;x.lastHr=t.lastReading2??null}}}
-  maint=maint.filter(x=>{const dt=x.tid&&!m.tasks[x.tid]&&m.deleted['tasks/'+x.tid];return!(dt&&dt>=(x.mtime||0))});
-  if(it){if(unit==='hr'){if(it.reading!=null&&(hrs==null||+it.reading>+hrs)){hrs=+it.reading;store.set('hours',hrs)}}
-    else{const om=odoMi();if(it.reading!=null&&(om==null||+it.reading>om+1)){odo={km:+it.reading/KM2MI,at:Date.now()};store.set('odo',odo)}
-      if(G_HR&&it.reading2!=null&&(hrs==null||+it.reading2>+hrs)){hrs=+it.reading2;store.set('hours',hrs)}}}
-  const parts={};for(const p of Object.values(m.purchases))if(p.status==='open'){const k=p.itemId||'';(parts[k]=parts[k]||[]).push(p.product||'')}
-  try{localStorage.setItem('garage.parts',JSON.stringify(parts))}catch(e){}
-  store.set('maint',maint);renderMaint()}
-async function gaSync(){
-  const pat=gaPat();gaUi();if(!pat)return;if(gaBusy)return;gaBusy=true;gaShow('busy','Syncing with Garage tracker…');
-  try{for(let a=0;a<2;a++){
-      const r=await gaGet(pat),local=gaLocalDoc(r.doc),merged=r.doc?gsMerge(r.doc,local):gsNorm(local);
-      gaApply(merged);
-      if(!(r.doc&&gsSame(merged,r.doc))){try{await gaPut(pat,merged,r.sha)}catch(e){if(a===0&&e.conflict)continue;throw e}}
-      store.set('gdel',{});store.set('glogs',[]);break}
-    gaShow('ok','Synced with Garage tracker '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}
-  catch(e){gaShow('err',e instanceof TypeError?'Offline or GitHub unreachable. Will try again.':(e.message||String(e)))}
-  finally{gaBusy=false}}
-function gaSoon(){clearTimeout(gaTimer);if(gaPat())gaTimer=setTimeout(gaSync,3000)}
-function gaUi(){const on=!!gaPat();$('gaNow').hidden=!on;$('gaForget').hidden=!on;$('btnTrk').hidden=on;if(!on)gaShow('off','Sync with Garage tracker: not set up on this device')}
-$('gaSet').onclick=()=>{$('gaSetup').hidden=!$('gaSetup').hidden};
-$('gaSave').onclick=()=>{const v=$('gaPat').value.trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){gaShow('err','That doesn\'t look like a GitHub token (it starts with github_pat_).');return}
-  try{localStorage.setItem('garage.pat',v)}catch(e){}$('gaPat').value='';$('gaSetup').hidden=true;gaSync()};
-$('gaForget').onclick=async()=>{if(!await ask('Remove the GitHub token from this device?','Sync stops on this device. Your data on GitHub and in the tracker stays.'))return;try{localStorage.removeItem('garage.pat')}catch(e){}gaUi()};
-$('gaNow').onclick=()=>gaSync();
-gaUi();setTimeout(gaSync,1500);setInterval(()=>{if(document.visibilityState==='visible')gaSync()},120000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gaSync()});
-
-
+  if(t.dataset.done){const m=maint[+t.dataset.done];if(odoMi()==null&&!await ask('No odometer set','Set your odometer on this tab first so mileage tracking works. Save the date only?'))return;
+    m.lastMi=odoMi();const d=new Date();m.lastD=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');store.set('maint',maint);renderMaint()}
+  if(t.dataset.del){if(await ask('Remove item?',maint[+t.dataset.del].n)){maint.splice(+t.dataset.del,1);store.set('maint',maint);renderMaint()}}});
 /* Intervals from Toyota's 2018 Tundra FFV Warranty & Maintenance Guide */
 const TOY={
  normal:[{n:'Engine oil & filter',mi:5000,mo:6,note:'If you burn E85 more than half the time: every 2,500 mi / 3 months.'},
@@ -1529,7 +1073,7 @@ function addToy(list){let added=0;for(const it of list){const ex=maint.find(m=>m
 $('btnToy').onclick=async()=>{if(!await ask('Load Toyota schedule?','Replaces the starter list with the intervals from Toyota\'s guide for normal driving. Items you added yourself are kept. Then tap "Done today" or set the last-done mileage for each.'))return;
   const keep=maint.filter(m=>!['Engine oil & filter','Tire rotation','Engine air filter','Cabin air filter','Brake fluid','Coolant','Transmission fluid','Front & rear differential oil','Transfer case oil','Spark plugs'].includes(m.n));maint=keep;addToy(TOY.normal)};
 $('btnToyTow').onclick=()=>addToy(TOY.tow);$('btnToyDust').onclick=()=>addToy(TOY.dust);
-$('btnMAdd').onclick=()=>{const n=$('mNew').value.trim();if(!n)return;maint.push({n,mtime:Date.now()});$('mNew').value='';store.set('maint',maint);renderMaint();gaSoon()};
+$('btnMAdd').onclick=()=>{const n=$('mNew').value.trim();if(!n)return;maint.push({n});$('mNew').value='';store.set('maint',maint);renderMaint()};
 
 /* ---------- service manual (user's own PDFs, stored on this device) ---------- */
 /* legacy build: works on older Safari (iPadOS 15) as well as current browsers */
@@ -1549,7 +1093,7 @@ async function manStoreStatus(){
     `<span class="pill ok">Saved on this device</span> ${manTexts.length} manual${manTexts.length>1?'s':''}${mb}. `+
     (persisted?'Protected: the browser won\'t clear them to free space.':'The browser may clear them if the device runs very low on space, or if you clear browsing data for this page. Keep your original PDFs as a backup.')+
     ' Each browser and device keeps its own copy. To copy them to another device, use Settings → Move to another device.'}
-async function manLoad(){try{manTexts=await idb.op('texts','readonly',s=>s.getAll())||[]}catch(e){manTexts=[];$('manProg').textContent='This browser blocks on-device storage, so manuals can\'t be saved here.'}manRenderList()}
+async function manLoad(){try{manTexts=(await idb.op('texts','readonly',s=>s.getAll())||[]).filter(x=>!String(x.id).startsWith('log:'))}catch(e){manTexts=[];$('manProg').textContent='This browser blocks on-device storage, so manuals can\'t be saved here.'}manRenderList()}
 function manRenderList(){
   $('manList').innerHTML=manTexts.length?`<table><tbody>${manTexts.map(m=>`<tr><td>${esc(m.name)}<div class="muted small">${m.pages.length} pages${m.empty?' · no searchable text (scanned?)':''}</div></td><td style="text-align:right"><button data-mdel="${esc(m.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">No manuals loaded.</p>';
   if(!manTexts.length)$('manRes').innerHTML='<p class="muted">No manual loaded yet.</p>';manStoreStatus()}
@@ -1600,44 +1144,11 @@ $('btnRecall').onclick=async()=>{const y=$('rcYear').value.trim(),m=$('rcModel')
   catch(e){$('recalls').innerHTML='<p>Couldn\'t reach NHTSA from here. This lookup works when the app runs as a saved file in Chrome or Edge with internet. You can also check at nhtsa.gov/recalls.</p>'}};
 manLoad();
 
-/* ---------- Service tab: live Toyota bulletin list from NHTSA ---------- */
-let tsbData=store.get('tsbList',null);
-const TSB_URL='https://api.nhtsa.gov/vehicles/10342/details?data=manufacturercommunications&productDetail=minimal&name=';
-const NHTSA_VEH='https://www.nhtsa.gov/vehicle/2018/TOYOTA/TUNDRA/PU%25252FCC/4WD';
-function renderTsb(){
-  if(!tsbData||!tsbData.list){$('tsbNote').textContent='Not loaded yet.';return}
-  const comps=[...new Set(tsbData.list.flatMap(x=>x.c.split(' / ')).filter(Boolean))].sort();
-  const sel=$('tsbComp'),cur=sel.value;sel.innerHTML='<option value="">All systems</option>'+comps.map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
-  const q=$('tsbQ').value.trim().toLowerCase(),cf=sel.value;
-  const list=tsbData.list.filter(x=>(!cf||x.c.split(' / ').includes(cf))&&(!q||(x.no+' '+x.c+' '+x.s).toLowerCase().includes(q)));
-  $('tsbNote').textContent=`${list.length} of ${tsbData.list.length} bulletins · loaded ${new Date(tsbData.at).toLocaleDateString()}`;
-  $('tsbList').innerHTML=list.slice(0,300).map(x=>`<div class="tile" style="margin:6px 0"><div class="k">${esc(x.no||'(no number)')} · ${esc(x.d)} · ${esc(x.c)}</div><details><summary class="small" style="cursor:pointer">${esc(x.s.slice(0,140))}${x.s.length>140?'…':''}</summary><div class="small" style="margin-top:4px">${esc(x.s)}</div></details><div class="row"><a href="https://www.google.com/search?q=${encodeURIComponent('"MC-'+x.id+'-9999"')}" target="_blank" rel="noopener"><button>Find the PDF</button></a><a href="${NHTSA_VEH}" target="_blank" rel="noopener"><button>NHTSA page</button></a><span class="muted small">NHTSA ID ${x.id}</span></div></div>`).join('')}
-$('tsbLoad').onclick=async()=>{$('tsbNote').textContent='Asking NHTSA…';
-  try{const r=await fetch(TSB_URL);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
-    const mc=(((j.results||[])[0]||{}).safetyIssues||{}).manufacturerCommunications||[];if(!mc.length)throw new Error('empty list');
-    tsbData={at:Date.now(),list:mc.map(x=>({no:x.manufacturerCommunicationNumber||'',id:x.nhtsaIdNumber,d:(x.communicationDate||'').slice(0,10),c:(x.components||[]).map(c=>c.name).join(' / '),s:(x.summary||x.subject||'').replace(/\s+/g,' ').trim()}))};
-    store.set('tsbList',tsbData);renderTsb()}
-  catch(e){$('tsbNote').innerHTML=`Couldn't load from NHTSA (${esc(e.message)}). Open the list on NHTSA's site instead: <a href="${NHTSA_VEH}" target="_blank" rel="noopener">2018 Tundra CrewMax 4WD › Manufacturer Communications</a>.`}};
-$('tsbQ').oninput=renderTsb;$('tsbComp').onchange=renderTsb;$('svcToMaint').onclick=()=>showView('trip');
-renderTsb();
-
 /* ---------- truck view: drive mode, rolling wheels, steering, tire pressures ---------- */
-const SEDAN_SVG=`<path d="M150 50 Q152 24 182 20 L238 20 Q268 24 270 50 L278 130 L280 300 L278 420 Q276 470 240 480 L180 480 Q144 470 142 420 L140 300 L142 130 Z" fill="url(#gBody)" stroke="#0b0f14" stroke-width="2"/><path d="M140 86 Q130 121 140 156 M280 86 Q290 121 280 156 M140 350 Q130 385 140 420 M280 350 Q290 385 280 420" fill="none" stroke="#202831" stroke-width="10" stroke-linecap="round"/><rect x="186" y="22" width="48" height="9" rx="4" fill="#0e1319" stroke="#6b7684" stroke-width="1.2"/><path d="M150 38 L178 30 L178 42 L152 48 Z M270 38 L242 30 L242 42 L268 48 Z" fill="#cfe9ff" opacity=".85"/><path d="M176 64 L170 150 M244 64 L250 150 M210 40 L210 150" stroke="#5d6b7c" stroke-width="1.3" opacity=".6"/><path d="M150 160 L270 160 L258 208 L162 208 Z" fill="url(#gGlass)" stroke="#0b0f14"/><path d="M160 164 L214 164 L196 204 L166 204 Z" fill="#7fe6ff" opacity=".12"/><rect x="158" y="208" width="104" height="118" rx="14" fill="#384555" stroke="#0b0f14"/><path d="M146 170 L122 162 L122 178 L146 184 Z M274 170 L298 162 L298 178 L274 184 Z" fill="#323d4b" stroke="#0b0f14"/><path d="M162 326 L258 326 L268 364 L152 364 Z" fill="url(#gGlass)" stroke="#0b0f14"/><path d="M152 366 L268 366 L264 440 Q260 464 236 468 L184 468 Q160 464 156 440 Z" fill="#334050" stroke="#0b0f14"/><path d="M150 450 L180 456 L180 466 L152 462 Z M270 450 L240 456 L240 466 L268 462 Z" fill="#ff4d4d" opacity=".8"/>`;
-function carSetup(){
-  $('carH').textContent=VK==='civic'?'Civic':'IS 350';
-  $('truck').setAttribute('aria-label',VP.tpms==='indirect'?'Top view of the car':'Top view of the car with tire pressures');
-  $('tvDraw').innerHTML=SEDAN_SVG;$('lowTag').setAttribute('opacity',0);
-  $('drvSeg').innerHTML=VP.drives.map(d=>`<button data-d="${d}">${d}</button>`).join('');setDrive(drive);
-  $('tvBox').querySelector('summary').textContent='Top-view photo of your car';
-  $('whlTxt').textContent=wheelText();
-  if(VP.tpms==='indirect'){['tpFL','tpFR','tpRL','tpRR'].forEach(id=>$(id).style.display='none');
-    $('truckNote').textContent='No per-tire pressures on the 2020 Civic: its tire pressure warning is indirect, using wheel speeds instead of sensors in the tires. Check pressures with a gauge against the door-jamb label.'}
-  else $('truckNote').textContent='Tire pressures appear once you pin them on the Lexus PIDs tab. This IS 350 has a sensor in each tire; the module reports them as ID1–ID4, so match each reading to a corner once. Steering angle and wheel speeds also need pinning.'}
-
-let drive=store.get('drive',VP.drives?VP.drives[0]:'2WD');if(VP.drives&&!VP.drives.includes(drive))drive=VP.drives[0];
+let drive=store.get('drive','2WD');
 let drvAuto=false;
 function setDrive(d,auto){if(auto&&d===drive&&drvAuto)return;drvAuto=!!auto;drive=d;store.set('drive',d);const ds=$('drvSrc');if(ds)ds.textContent=auto?d+' · read from truck':d+' · set by tap';document.querySelectorAll('#drvSeg button').forEach(b=>b.classList.toggle('act',b.dataset.d===d));
-  ['wFL','wFR'].forEach(id=>$(id).classList.toggle('drv',['4H','4L','FWD','AWD'].includes(d)));['wRL','wRR'].forEach(id=>$(id).classList.toggle('drv',d!=='FWD'));$('lowTag').setAttribute('opacity',d==='4L'?1:0)}
+  ['wFL','wFR'].forEach(id=>$(id).classList.toggle('drv',d!=='2WD'));['wRL','wRR'].forEach(id=>$(id).classList.add('drv'));$('lowTag').setAttribute('opacity',d==='4L'?1:0)}
 $('drvSeg').onclick=e=>{const d=e.target.dataset.d;if(d)setDrive(d)};setDrive(drive);
 function roadAngle(){const sw=live.STEER;if(sw==null||Date.now()-liveT.STEER>5000)return null;return(cfg.steerFlip==='1'?-1:1)*sw/(cfg.ratio||18.1)}
 function renderTruck(){
@@ -1647,7 +1158,7 @@ function renderTruck(){
     const low=v!=null&&cfg.tireLow>0&&v<cfg.tireLow;t.setAttribute('fill',low?'#ff5a5f':'#eef2f6');box.setAttribute('stroke',low?'#ff5a5f':'rgba(255,255,255,.12)')}
   const ra=roadAngle();$('steerTxt').textContent=ra==null?'—':`${Math.abs(ra).toFixed(1)}° ${ra>0.3?'right':ra<-0.3?'left':'straight'}`;
   $('steerWTxt').textContent=ra==null?'—':`${Math.round(Math.abs(live.STEER))}° ${live.STEER*(cfg.steerFlip==='1'?-1:1)>2?'right':live.STEER*(cfg.steerFlip==='1'?-1:1)<-2?'left':''}`;
-  $('truckNote').style.display=VP.tpms!=='indirect'&&Object.keys(slots).some(k=>['FL','FR','RL','RR','STEER'].includes(k))?'none':''}
+  $('truckNote').style.display=Object.keys(slots).some(k=>['FL','FR','RL','RR','STEER'].includes(k))?'none':''}
 /* ---------- incline meter: device motion sensor + OBD acceleration compensation ---------- */
 const MOUNT={up:[0,0,-1],flat:[0,1,0]};const K=isIOSdev()?-1:1;
 function isIOSdev(){return/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
@@ -1757,7 +1268,6 @@ $('phDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('_
 loadPhoto();
 
 /* ---------- your own top-view photo ---------- */
-const TV_KEY=VK==='tundra'?'__truck_top':'__top_'+VK;
 let tvURL=null,tvNat=null;const tvCfg=Object.assign({rot:0,s:100,x:0,y:0,wheels:true},store.get('tvCfg',{}));
 $('tvRot').value=tvCfg.rot;$('tvS').value=tvCfg.s;$('tvX').value=tvCfg.x;$('tvY').value=tvCfg.y;$('tvW').checked=tvCfg.wheels;
 function tvApply(){const img=$('tvImg'),g=$('tvPhotoG'),svg=$('truck');const has=!!tvNat;g.style.display=has?'':'none';$('tvDraw').style.display=has?'none':'';
@@ -1765,14 +1275,14 @@ function tvApply(){const img=$('tvImg'),g=$('tvPhotoG'),svg=$('truck');const has
     const W=tvNat.w*k,H=tvNat.h*k;img.setAttribute('x',-W/2);img.setAttribute('y',-H/2);img.setAttribute('width',W);img.setAttribute('height',H);
     g.setAttribute('transform',`translate(${210+ +tvCfg.x} ${253+ +tvCfg.y}) rotate(${rot}) scale(${tvCfg.s/100})`)}
   const wheels=['wFL','wFR','wRL','wRR'].map($);const anchor=(has&&tvCfg.wheels)?g.nextSibling:$('tvDraw');for(const w of wheels)svg.insertBefore(w,anchor)}
-async function tvLoad(){try{const f=await idb.op('files','readonly',s=>s.get(TV_KEY));if(!f){tvNat=null;tvApply();return}
+async function tvLoad(){try{const f=await idb.op('files','readonly',s=>s.get('__truck_top'));if(!f){tvNat=null;tvApply();return}
   if(tvURL)URL.revokeObjectURL(tvURL);tvURL=URL.createObjectURL(f.blob);const im=new Image();im.onload=()=>{tvNat={w:im.naturalWidth,h:im.naturalHeight};$('tvImg').setAttribute('href',tvURL);tvApply()};im.src=tvURL}catch(e){}}
 const tvSave=()=>{store.set('tvCfg',tvCfg);tvApply()};
-$('tvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:TV_KEY,name:f.name,blob:f}));Object.assign(tvCfg,{s:100,x:0,y:0});$('tvS').value=100;$('tvX').value=0;$('tvY').value=0;store.set('tvCfg',tvCfg);tvLoad()}catch(err){}};
+$('tvIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await idb.op('files','readwrite',s=>s.put({id:'__truck_top',name:f.name,blob:f}));Object.assign(tvCfg,{s:100,x:0,y:0});$('tvS').value=100;$('tvX').value=0;$('tvY').value=0;store.set('tvCfg',tvCfg);tvLoad()}catch(err){}};
 $('tvRot').onchange=e=>{tvCfg.rot=+e.target.value;tvSave()};
 for(const[id,k]of[['tvS','s'],['tvX','x'],['tvY','y']])$(id).oninput=e=>{tvCfg[k]=+e.target.value;tvSave()};
 $('tvW').onchange=e=>{tvCfg.wheels=e.target.checked;tvSave()};
-$('tvDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete(TV_KEY))}catch(e){}tvNat=null;tvApply()};
+$('tvDel').onclick=async()=>{try{await idb.op('files','readwrite',s=>s.delete('__truck_top'))}catch(e){}tvNat=null;tvApply()};
 tvLoad();
 
 /* ---------- automatic calibration of the truck's tilt sensor against this phone ---------- */
@@ -1867,29 +1377,6 @@ $('alHardTest').onclick=async()=>{audioUnlock();if(al.hardMode==='voice'){try{sp
 const ast={voltBad:0,trimBad:[0,0],idleT:0,fuelSaid:false,trimSaid:[false,false],idleSaid:false,mil:null,milT:0};
 function us(){return cfg.units==='us'}
 function tempTxt(c){return Math.round(us()?C2F(c):c)+(us()?' degrees':' degrees C')}
-/* ATF level-check helper. Window stored in °F. */
-const atf={on:false,state:null};if(cfg.atfMin==null)cfg.atfMin=99;if(cfg.atfMax==null)cfg.atfMax=111;
-function atfToDisp(f){return us()?Math.round(f):Math.round((f-32)*5/9)}
-function atfFromDisp(v){return us()?v:v*9/5+32}
-function atfSay(t){try{if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}clog('🔊 '+t)}
-function atfOpen(){audioUnlock();atf.on=true;atf.state=null;$('atfMin').value=atfToDisp(cfg.atfMin);$('atfMax').value=atfToDisp(cfg.atfMax);$('atfU').textContent=us()?'°F':'°C';$('atfCard').style.display='';atfTick();$('atfCard').scrollIntoView({behavior:'smooth',block:'start'})}
-function atfSave(){const a=+$('atfMin').value,b=+$('atfMax').value;if(isFinite(a)&&isFinite(b)&&b>a){cfg.atfMin=atfFromDisp(a);cfg.atfMax=atfFromDisp(b);store.set('cfg',cfg);atf.state=null;atfTick()}}
-$('atfBtn').onclick=atfOpen;$('atfOff').onclick=()=>{atf.on=false;$('atfCard').style.display='none'};
-$('atfMin').onchange=atfSave;$('atfMax').onchange=atfSave;
-function atfTick(){
-  if(!atf.on)return;
-  const U=us()?'°F':'°C',fresh=live.TT!=null&&Date.now()-(liveT.TT||0)<20000,f=fresh?C2F(live.TT):null;
-  let st,head,sub,color;
-  if(!slots.TT){st='setup';head='No transmission temp set up';sub='Open the Toyota PIDs tab and find your transmission temperature first.';color='var(--warn)'}
-  else if(!fresh){st='wait';head='Waiting for transmission temp…';sub='Make sure the app is connected and the engine is running.';color='var(--dim)'}
-  else if(f<cfg.atfMin){st='cold';head='WARMING UP';sub=`Keep idling in Park. ${Math.round(us()?cfg.atfMin-f:(cfg.atfMin-f)*5/9)}${U} to go.`;color='var(--live2)'}
-  else if(f<=cfg.atfMax){st='ok';head='IN RANGE: check the level now';sub='Pull the overflow plug and let it trickle.';color='var(--ok)'}
-  else{st='hot';head='TOO HOT';sub=`Shut the engine off and let it cool below ${atfToDisp(cfg.atfMax)}${U}, then try again.`;color='var(--bad)'}
-  $('atfStat').innerHTML=`<div class="big" style="color:${color}">${f==null?'—':atfToDisp(f)}<span class="u" style="font-size:.4em">${U}</span></div><div style="font-weight:800;font-size:1.2em;color:${color}">${head}</div><div class="small muted">${sub}</div>`;
-  if(st!==atf.state){const prev=atf.state;atf.state=st;
-    if(st==='ok')atfSay('Transmission fluid is in range. Check the level now.');
-    else if(st==='hot'&&prev)atfSay('Transmission fluid is too hot for the level check. Shut the engine off and let it cool.');
-    else if(st==='cold'&&prev==='ok')atfSay('Transmission fluid dropped below range.')}}
 function alertsTick(dt){
   if(live['05']!=null&&C2F(live['05'])>=cfg.cool)speak('cool',`Coolant ${tempTxt(live['05'])}. Pull over safely and let it cool.`);
   {const tm=Math.max(live.TT??-99,live.TT2??-99);if(tm>-99&&C2F(tm)>=cfg.trans)speak('trans',`Transmission ${tempTxt(tm)}. Ease off the load.`)}
@@ -2097,95 +1584,6 @@ $('m6Read').onclick=()=>{if(!elm.t)return($('m6Note').textContent='Connect first
 $('m6Copy').onclick=async()=>{const lines=['Tundra Mode 06 history (mid,tid,value,min,max,unit)'];for(const h of m6.hist.slice(-6)){lines.push('# '+new Date(h.t).toLocaleString());for(const a of h.recs)lines.push(`${midName(a[0])} | $${h2(a[1])} | ${a[2]} | ${a[3]} | ${a[4]} | ${a[5]}`)}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('m6Note').textContent='Copied. Paste it to Claude.'}catch(e){$('m6Note').textContent='Copy blocked by browser.'}};
 
-
-/* ---------- other-vehicle probe: read-only protocol and request sweep ---------- */
-const PB_PROTOS=[['6','CAN 11-bit 500k'],['8','CAN 11-bit 250k'],['7','CAN 29-bit 500k'],['9','CAN 29-bit 250k'],['5','KWP2000 fast init (K-line)'],['4','KWP2000 5-baud init (K-line)'],['3','ISO 9141-2 (K-line)']];
-// only read-type services: 01/09 OBD data, 3E tester present, 1A ECU id (KWP), 21 local data block (KWP), 22 data by id (UDS)
-const PB_CAN=[['7DF','0100'],['7DF','0902'],['7E0','3E00'],['7E0','1A90'],['7E0','2101'],['7E0','22F190'],['7E0','22F18C']];
-const PB_K=[[null,'0100'],[null,'0902'],['81 10 F1','3E'],['81 10 F1','1A90'],['81 10 F1','2101'],['81 11 F1','3E'],['81 11 F1','1A90'],['81 11 F1','2101'],['81 12 F1','1A90']];
-let pbLog=[];
-function pbAdd(s){pbLog.push(s);$('pbOut').textContent=pbLog.join('\n');$('pbOut').scrollTop=$('pbOut').scrollHeight}
-const pbAnswered=r=>r&&!/NO DATA|UNABLE|ERROR|TIMEOUT|BUS INIT|STOPPED|CAN ERROR|\?/i.test(r)&&/[0-9A-F]{2}/i.test(r);
-$('pbGo').onclick=async()=>{if(!elm.t)return($('pbNote').textContent='Connect the OBDLink first (Connect button at the top).');
-  pbLog=[];$('pbGo').disabled=true;$('pbNote').textContent='Probing… about 1–2 minutes.';
-  pbAdd('Probe '+new Date().toLocaleString()+' · adapter: '+(elm.t.name||'')+' · '+(await send('ATRV',2000)).replace(/\n/g,' '));
-  const hits=[];
-  try{await exclusive(async()=>{
-    for(const [sp,name] of PB_PROTOS){
-      pbAdd('\n== ATSP'+sp+' · '+name);await rawSend('ATSP'+sp);
-      const is29=sp==='7'||sp==='9';const list=sp>='6'?(is29?PB_CAN.map(([h,c])=>[h==='7DF'?'18DB33F1':'18DA10F1',c]).concat([['18DA11F1','3E00'],['18DA11F1','1A90']]):PB_CAN):PB_K;let any=false;
-      for(const [h,cmd] of list){
-        if(h){await rawSend('ATSH'+h.replace(/\s/g,''))}else await rawSend(sp>='6'?'ATSH7DF':'ATSH686AF1');
-        const r=await rawSend(cmd,5000);const ok=pbAnswered(r);if(ok){any=true;hits.push(name+' · '+(h||'default')+' · '+cmd)}
-        pbAdd((ok?'✔ ':'· ')+(h||'default')+' > '+cmd+'  →  '+r.replace(/\n/g,' | '));
-      }
-      const dp=await rawSend('ATDPN');pbAdd('protocol now: '+dp.replace(/\n/g,' '));
-    }
-    await rawSend('ATSP0');await rawSend('ATSH7DF');})}
-  catch(e){pbAdd('Stopped: '+e.message)}
-  pbAdd('\n== Summary: '+(hits.length?hits.length+' answers\n'+hits.join('\n'):'nothing answered. Check the cable pinout (12 V on pin 16, ground on 4/5, CAN on 6/14 or K-line on 7).'));
-  $('pbNote').textContent=hits.length?'Done. Something answered: copy the log and send it to Claude.':'Done. Nothing answered.';$('pbGo').disabled=false};
-$('pbCopy').onclick=async()=>{try{await navigator.clipboard.writeText(pbLog.join('\n'));$('pbNote').textContent='Copied.'}catch(e){$('pbNote').textContent='Copy blocked; long-press the log to select it.'}};
-
-
-/* ---------- bus listener: passive CAN monitor (STMA/ATMA), never transmits requests to the vehicle ---------- */
-const bus={on:false,ids:{},raw:[],marks:[],t0:0,n:0,stop:null,ovf:0};
-const BUS_RAW_MAX=300000;
-function busLine(l){if(!bus.on)return;
-  if(/BUFFER FULL|OUT OF MEMORY/i.test(l)){bus.ovf++;return}
-  const m=l.match(/^([0-9A-F]{3}|[0-9A-F]{8})\s+((?:[0-9A-F]{2}\s*){0,8})$/i);if(!m)return;
-  const id=m[1].toUpperCase(),b=m[2].trim()?m[2].trim().split(/\s+/).map(x=>parseInt(x,16)):[];const t=Date.now()-bus.t0;bus.n++;
-  let r=bus.ids[id];if(!r)r=bus.ids[id]={n:0,first:t,last:t,b:b.slice(),ch:new Array(8).fill(0),mn:b.slice(),mx:b.slice(),len:b.length};
-  r.n++;r.last=t;b.forEach((v,i)=>{if(r.b[i]!==undefined&&r.b[i]!==v)r.ch[i]++;r.mn[i]=Math.min(r.mn[i]??v,v);r.mx[i]=Math.max(r.mx[i]??v,v)});r.b=b;r.len=b.length;
-  if(bus.raw.length<BUS_RAW_MAX)bus.raw.push([t,id,b])}
-function busRender(){const ids=Object.keys(bus.ids).sort((a,b)=>parseInt(a,16)-parseInt(b,16));const el=(Date.now()-bus.t0)/1000;
-  $('busNote').textContent=bus.on?`Listening ${el.toFixed(0)} s · ${bus.n} messages · ${ids.length} IDs`+(bus.ovf?` · adapter buffer overflowed ${bus.ovf}× (try an ID filter)`:'')+(bus.marks.length?` · ${bus.marks.length} marks`:''):$('busNote').textContent;
-  if(!ids.length){$('busTbl').innerHTML=bus.on?'<p class="muted small">Nothing heard yet…</p>':'';return}
-  const dur=Math.max(0.5,(bus.on?el:(bus.stopT-bus.t0)/1000));
-  $('busTbl').innerHTML='<table><thead><tr><th>ID</th><th>Hz</th><th>Bytes (changing ones bold)</th></tr></thead><tbody>'+ids.map(id=>{const r=bus.ids[id];
-    return `<tr><td>${id}</td><td>${(r.n/dur).toFixed(1)}</td><td style="font-family:monospace">${r.b.map((v,i)=>r.ch[i]?`<b style="color:var(--acc,#f90)">${h2(v)}</b>`:h2(v)).join(' ')}</td></tr>`}).join('')+'</tbody></table>'}
-async function busRestore(){for(const c of['ATCAF1','ATCRA','ATSP0','ATSH7DF'])await rawSend(c,1500)}
-$('busGo').onclick=async()=>{if(!elm.t)return($('busNote').textContent='Connect the OBDLink first (Connect button at the top).');if(bus.on)return;
-  Object.assign(bus,{ids:{},raw:[],marks:[],n:0,ovf:0,t0:Date.now(),on:true});$('busCmpOut').innerHTML='';$('busGo').disabled=true;$('busStop').disabled=false;$('busMark').disabled=false;
-  $('busNote').textContent='Starting…';const flt=$('busFlt').value.trim().toUpperCase().replace(/\s/g,'');
-  exclusive(async()=>{
-    const stn=/STN/i.test(await rawSend('STI',1500));
-    for(const c of['ATSP6','ATH1','ATS1','ATCAF0'])await rawSend(c,1500);
-    if(/^[0-9A-FX]{3}$/.test(flt))await rawSend('ATCRA'+flt,1500);
-    bus.cmd=stn?'STMA':'ATMA';
-    const done=new Promise(res=>{bus.stop=res});
-    const tick=setInterval(busRender,1000);
-    elm.buf='';elm.mon=busLine;
-    const restart=async()=>{ // the ELM drops out of monitor mode on BUFFER FULL; go straight back in
-      while(bus.on){const ended=await new Promise(res=>{elm.wait=res;elm.t.write(bus.cmd+'\r').catch(()=>res('ERROR'))});if(!bus.on||/ERROR/.test(ended))break}};
-    restart();
-    await done;clearInterval(tick);
-    await new Promise(res=>{const to=setTimeout(()=>{elm.wait=null;res()},2000);elm.wait=()=>{clearTimeout(to);res()};elm.t.write('\r').catch(()=>res())});
-    elm.mon=null;elm.buf='';await busRestore();bus.stopT=Date.now();busRender();
-    const n=Object.keys(bus.ids).length;$('busNote').textContent=n?`Stopped. Heard ${bus.n} messages from ${n} IDs`+(bus.marks.length?`, ${bus.marks.length} marks. Tap Compare marks.`:'. Add marks next time to see what changes.'):'Stopped. Nothing was heard: this port may not pass broadcast traffic (that answers the radar question for this truck).';
-  }).catch(e=>{elm.mon=null;$('busNote').textContent='Stopped: '+e.message}).finally(()=>{bus.on=false;$('busGo').disabled=false;$('busStop').disabled=true;$('busMark').disabled=true})};
-$('busStop').onclick=()=>{if(!bus.on)return;bus.on=false;bus.stopT=Date.now();bus.stop&&bus.stop()};
-$('busMark').onclick=()=>{if(!bus.on)return;const lbl=$('busLbl').value.trim()||('mark '+(bus.marks.length+1));
-  const snap={};for(const[id,r]of Object.entries(bus.ids))snap[id]=r.b.slice();bus.marks.push({t:Date.now()-bus.t0,lbl,snap});$('busLbl').value='';busRender()};
-function busCompare(){const M=bus.marks;if(M.length<2)return{txt:'Need at least two marks.',rows:[]};
-  const ids=new Set();M.forEach(m=>Object.keys(m.snap).forEach(i=>ids.add(i)));const rows=[];
-  for(const id of[...ids].sort((a,b)=>parseInt(a,16)-parseInt(b,16))){const r=bus.ids[id];if(!r)continue;
-    const diff=[];for(let i=0;i<8;i++){const vals=M.map(m=>m.snap[id]?m.snap[id][i]:undefined);if(vals.some(v=>v===undefined))continue;
-      if(new Set(vals).size>1&&r.ch[i]<r.n*0.9)diff.push(i)} // skip bytes that change on almost every message (counters/checksums)
-    if(diff.length)rows.push({id,diff,vals:M.map(m=>m.snap[id]?diff.map(i=>h2(m.snap[id][i])).join(' '):'—')})}
-  return{rows,txt:rows.length?`${rows.length} IDs had bytes that differed between your marks (constantly-changing counters left out).`:'No byte differed between marks except counters.'}}
-$('busCmp').onclick=()=>{const c=busCompare();const M=bus.marks;
-  $('busCmpOut').innerHTML='<p>'+c.txt+'</p>'+(c.rows.length?'<table><thead><tr><th>ID</th><th>Bytes</th>'+M.map(m=>`<th>${m.lbl.replace(/</g,'&lt;')}</th>`).join('')+'</tr></thead><tbody>'+c.rows.map(r=>`<tr><td>${r.id}</td><td>${r.diff.map(i=>'B'+i).join(',')}</td>${r.vals.map(v=>`<td style="font-family:monospace">${v}</td>`).join('')}</tr>`).join('')+'</tbody></table>':'')};
-$('busCopy').onclick=async()=>{const ids=Object.keys(bus.ids).sort((a,b)=>parseInt(a,16)-parseInt(b,16));const dur=Math.max(0.5,((bus.stopT||Date.now())-bus.t0)/1000);
-  const L=[`Bus listener ${new Date(bus.t0).toLocaleString()} · ${dur.toFixed(0)} s · ${bus.n} msgs · ${ids.length} IDs · overflows ${bus.ovf}`,'Marks: '+(bus.marks.map(m=>`${(m.t/1000).toFixed(1)}s ${m.lbl}`).join(', ')||'none'),'','ID | Hz | changes per byte | min-max per byte | last'];
-  for(const id of ids){const r=bus.ids[id];L.push(`${id} | ${(r.n/dur).toFixed(1)} | ${r.ch.slice(0,r.len).join(',')} | ${r.mn.slice(0,r.len).map((v,i)=>h2(v)+'-'+h2(r.mx[i])).join(' ')} | ${r.b.map(h2).join(' ')}`)}
-  const c=busCompare();L.push('','Compare: '+c.txt);c.rows.forEach(r=>L.push(`${r.id} ${r.diff.map(i=>'B'+i).join(',')}: `+r.vals.map((v,i)=>bus.marks[i].lbl+'='+v).join(' | ')));
-  try{await navigator.clipboard.writeText(L.join('\n'));$('busNote').textContent='Summary copied. Paste it to Claude.'}catch(e){$('busNote').textContent='Copy blocked by browser; use Save raw CSV.'}};
-$('busCsv').onclick=()=>{const L=['ms,id,b0,b1,b2,b3,b4,b5,b6,b7,mark'];let mi=0;const M=bus.marks;
-  for(const[t,id,b]of bus.raw){let mk='';while(mi<M.length&&M[mi].t<=t){mk+=(mk?';':'')+M[mi].lbl.replace(/[,\n]/g,' ');mi++}L.push([t,id,...Array.from({length:8},(_,i)=>b[i]!=null?h2(b[i]):''),mk].join(','))}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv'}));a.download='Tundra bus listen '+new Date(bus.t0).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv';a.click();
-  $('busNote').textContent=bus.raw.length>=BUS_RAW_MAX?'Saved (first '+BUS_RAW_MAX+' messages).':'Saved.'};
-
 /* ---------- transmission temperature finder ---------- */
 const TT_CANDS=[
  {hdr:'7E1',cmd:'221627',fx:'(A*459/255)+(B*1.6/255)-40',role:'TT',n:'22 1627 @7E1 (pan, Tacoma 3rd gen)'},
@@ -2247,7 +1645,7 @@ $('wsGo').onclick=()=>{if(!elm.t)return($('wsNote').textContent='Connect first.'
 $('wsStop').onclick=()=>{if(ws.on)wsFinish()};
 $('wsForget').onclick=()=>{wsCfg=null;store.set('wheels',null);for(let i=0;i<4;i++)delete live['W'+i];renderWs()};
 $('wsOrder').onchange=e=>{if(wsCfg){wsCfg.order=e.target.value;store.set('wheels',wsCfg)}};
-function wheelText(){if(!wsCfg)return VK==='civic'?'not available':VK==='is350'?'learn on Lexus PIDs tab':'learn on Toyota PIDs tab';const us=cfg.units==='us',names=wsNames();const vals=wsCfg.list.map((p,i)=>live['W'+i]!=null&&Date.now()-(liveT['W'+i]||0)<5000?live['W'+i]:null);
+function wheelText(){if(!wsCfg)return'learn on Toyota PIDs tab';const us=cfg.units==='us',names=wsNames();const vals=wsCfg.list.map((p,i)=>live['W'+i]!=null&&Date.now()-(liveT['W'+i]||0)<5000?live['W'+i]:null);
   if(vals.every(v=>v==null))return'—';const shown=vals.map((v,i)=>`${names[i]||'W'+(i+1)} ${v==null?'—':Math.round(us?v*KM2MI:v)}`).join(' · ');
   const ok=vals.filter(v=>v!=null).sort((a,b)=>a-b);const med=ok[Math.floor(ok.length/2)];const steer=live.STEER!=null?Math.abs(live.STEER):0;
   const odd=med>16&&steer<30&&vals.some(v=>v!=null&&Math.abs(v/med-1)>0.08);return shown+(odd?' ⚠ one wheel differs (slip or low tire)':'')}
@@ -2348,39 +1746,6 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 if(!navigator.bluetooth&&!navigator.serial)$('dashNote').textContent=isIOS?'On iPad, Safari can\'t talk to Bluetooth adapters. Open this same page in the free Bluefy browser from the App Store. Simulator mode works here.':'This browser can\'t talk to OBD adapters. Use Chrome or Edge on Windows or Android. Simulator mode works anywhere.';
 else if(!navigator.serial)$('via').querySelector('[value=serial]').disabled=true;
 render();renderMaint();renderStarts();renderHist();renderAcc();renderWs();renderM6();renderCmds();
-/* ---------- apply vehicle profile ---------- */
-function applyVehicle(){
-  const allowed=VP.tabs;
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('vh-hide',!!allowed&&!allowed.includes(b.dataset.v)));
-  document.querySelectorAll('[data-veh]').forEach(el=>el.classList.toggle('vh-hide',!el.dataset.veh.split(' ').includes(VK)));
-  if(VP.lab)document.querySelector('#tabs [data-v=lab]').textContent=VP.lab;
-  $('appTitle').innerHTML=esc(VP.title)+' <span>'+(VP.noObd?'Service':'OBD')+'</span>';document.title=VP.title+(VP.noObd?' Service':' OBD');
-  $('btnVeh').textContent=VEHICLES[VEH_SET]?VP.name+' ▾':'Choose vehicle ▾';
-  $('via').querySelector('[value=sim]').textContent='Simulator (no '+VP.noun+')';
-  document.querySelector('.dash').classList.toggle('nomid',VK!=='tundra'&&!VP.car);if(VP.car)carSetup();
-  if(VK!=='tundra'){$('simTag').textContent='SIMULATION, not real '+VP.noun+' data';$('dashNote').textContent='Tiles show "—" until the '+VP.noun+' reports that value. Values it doesn\'t support stay grey.';
-    const pc=$('pbCard');pc.parentNode.insertBefore(pc,pc.parentNode.firstElementChild);pc.style.marginTop='0'}
-  if(VP.noObd){['via','btnConn','btnHud','simTag'].forEach(id=>$(id).classList.add('vh-hide'));document.querySelector('header .st').classList.add('vh-hide');$('tripGrid').classList.add('vh-hide')}
-  $('hrRow').classList.toggle('vh-hide',!VP.hours);
-  document.querySelectorAll('.garage .card').forEach(c=>c.classList.toggle('cur',VEH_SET===c.dataset.gv))}
-applyVehicle();
-document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const v=b.dataset.pick;
-  if(elm.t&&v!==VK&&!(await ask('Switch vehicle?','This disconnects from the adapter and reloads the app for the '+(v==='mustang'?'Mustang':VEHICLES[v].name)+'.')))return;
-  try{localStorage.setItem('tobd.vehicle',v)}catch(e){}
-  if(v==='mustang'){location.href='mustang/';return}
-  if(v===VK&&VEH_SET===v){showView('dash');return}
-  if(elm.t)await disconnect();location.href=location.pathname});
-$('btnVeh').onclick=()=>showView('garage');
-if(!VEHICLES[VEH_SET]||wantGarage)showView('garage');else if(VP.noObd)showView('trip');
-/* after connecting, read the VIN once and warn if it looks like a different vehicle */
-async function vehCheck(){if($('via').value==='sim')return;try{
-  const x=pick(parse(await send('0902',4000)),0x49);if(!x)return;
-  const vin=String.fromCharCode(...x.data.slice(3).filter(b=>b>=48&&b<=90));if(vin.length<11)return;clog('VIN '+vin);
-  const other=[...Object.entries(VEHICLES).filter(([k,v])=>v.vin&&k!==VK&&v.vin.test(vin)).map(([k,v])=>[k,v.name]),...(/^1FA/.test(vin)?[['mustang','2021 Mustang']]:[])][0];let msg='';
-  if(other)msg='This VIN ('+vin+') looks like your '+other[1]+'. Switch to it?';
-  else if(VP.vin&&!VP.vin.test(vin))msg='This VIN ('+vin+') doesn\'t look like your '+VP.name+'. Readings on vehicle-specific screens may be wrong. Pick the right vehicle?';
-  if(msg){$('vehWarn').innerHTML=esc(msg)+' <button id="vehWarnGo">Choose vehicle</button>';$('vehWarn').style.display='';$('vehWarnGo').onclick=()=>showView('garage')}
-}catch(e){}}
 }
 </script>
 </body>
