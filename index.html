@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d0f12">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/tundra-192.png">
 <title>Tundra OBD</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
@@ -92,6 +93,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <option value="serial">USB / COM port (Windows)</option>
     <option value="sim">Simulator (no truck)</option>
   </select>
+  <button id="btnInstall" hidden title="Install as an app on this device">Install app</button>
   <button id="btnHud" title="Big heads-up display for night driving">HUD</button>
   <button id="btnConn" class="pri">Connect</button>
 </header>
@@ -1752,6 +1754,16 @@ function renderSaved(){const box=$('savedSum');if(!box)return;const items=[];
 $('savedCopy').onclick=async()=>{const out={slots:Object.fromEntries(Object.entries(slots).filter(([,p])=>p)),wheels:wsCfg||null};
   try{await navigator.clipboard.writeText('Saved readings (build these in):\n'+JSON.stringify(out));$('savedNote').textContent='Copied. Paste it to Claude.'}catch(e){$('savedNote').textContent='Copy blocked by browser.'}};
 (async()=>{try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}})();
+
+/* ---------- install as an app (GitHub Pages link) and offline support ---------- */
+let instEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('btnInstall').hidden=false});
+$('btnInstall').onclick=async()=>{if(!instEvt)return;instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;$('btnInstall').hidden=true};
+addEventListener('appinstalled',()=>{$('btnInstall').hidden=true});
+if(location.protocol==='https:'&&'serviceWorker' in navigator&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(/^(file|content):/.test(location.protocol)){const b=document.createElement('div');b.className='card';b.style.cssText='margin:10px;border-color:#ffb547';
+  b.innerHTML='<b>Opened as a downloaded file.</b> <span class="small">Chrome on Android loses permission to a downloaded file when it closes, which causes the "file couldn\'t be accessed" message. Open the web link instead and tap <b>Install app</b>: it gets its own icon, opens like an app and works offline. Before switching, tap Settings → Back up here, then Restore in the installed app.</span>';
+  const m=document.querySelector('main');m&&m.parentNode.insertBefore(b,m)}
 /* ---------- settings & tabs ---------- */
 function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
 const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sFuelU:'fuelU',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
