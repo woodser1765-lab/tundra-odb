@@ -404,6 +404,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <pre id="dLive" style="display:none;margin-top:8px"></pre>
   </div>
   <div class="card" style="margin-top:14px">
+    <div id="savedBox" style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px">
+      <h3 style="margin:0 0 4px">Saved readings</h3>
+      <div id="savedSum" class="small"></div>
+      <div class="row" style="margin-top:6px"><button id="savedCopy">Copy saved readings for Claude</button><span id="savedNote" class="muted small"></span></div>
+    </div>
     <h2>Automatic finders: transmission temperature and wheel speeds</h2>
     <h3>Transmission temperature (pan and torque converter)</h3>
     <p class="muted small">Tries every transmission-temperature request Toyota owners have published (Tacoma, 4Runner, Land Cruiser, GX) and keeps the ones that give a sensible answer on your truck. Run it with the engine running, ideally warmed up. Pan temp goes to the <b>Trans temp</b> tile and converter temp to the <b>Converter temp</b> tile. A result that exactly matches coolant is flagged, because it may be engine temperature instead.</p>
@@ -978,6 +983,9 @@ const PRESETS=[
  {name:'Custom',hdr:'',cmd:'',fx:'',unit:'F'}];
 const SLOTS={TT:{n:'Transmission temp (pan)',every:3000},TT2:{n:'Torque converter temp',every:3000},STEER:{n:'Steering angle',every:0},DRV:{n:'4WD position',every:2000},TILT:{n:'Truck tilt sensor (pitch)',every:0},TROLL:{n:'Truck tilt sensor (side)',every:0},FL:{n:'Tire front left',every:20000},FR:{n:'Tire front right',every:20000},RL:{n:'Tire rear left',every:20000},RR:{n:'Tire rear right',every:20000}};
 let slots=store.get('slots',null);if(!slots){slots={};const old=store.get('pin',null);if(old)slots.TT=old;store.set('slots',slots)}
+/* readings confirmed on this vehicle, built into the app so a new phone or link has them without scanning */
+const BUILT_IN={slots:{},wheels:null};
+for(const[k,v]of Object.entries(BUILT_IN.slots))if(!slots[k])slots[k]=v;
 $('lPre').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
 function loadPre(i){const p=PRESETS[i];$('lHdr').value=p.hdr;$('lCmd').value=p.cmd;$('lFx').value=p.fx;$('lUnit').value=p.unit;$('lInit').value=p.init||'';$('lDone').value=p.done||'';if(p.slot)$('lSlot').value=p.slot}
 $('lPre').onchange=e=>loadPre(+e.target.value);loadPre(0);
@@ -1014,7 +1022,7 @@ async function pollSlots(){const groups={};for(const[k,p]of Object.entries(slots
     const r=await runReq(list[0][1]);if(r.err)continue;for(const[k,p]of list){if(k==='DRV'){const m=p.map&&p.map[r.d[p.idx]];if(m)setDrive(m,true);continue}if(p.kind){const raw=decodeRaw(r.d,p.idx,p.kind);if(raw!=null){live[k]=Math.max(-1,Math.min(1,p.m*raw+p.c));liveT[k]=Date.now()}continue}try{const v=evalFx(p.fx,r.d);if(isFinite(v)){live[k]=toInternal(k,v,p.unit);liveT[k]=Date.now()}}catch(e){}}}}
 const labP=()=>({hdr:$('lHdr').value,cmd:$('lCmd').value,fx:$('lFx').value,unit:$('lUnit').value,init:$('lInit').value,done:$('lDone').value});
 $('btnLab').onclick=async()=>{if(!elm.t)return($('labOut').textContent='Connect first (Simulator works for trying it out).');$('labOut').textContent='Asking…';await runCustom(labP(),false)};
-function pinNote(){const e=Object.entries(slots).filter(([,p])=>p);$('pinList').innerHTML=e.length?`<table><tbody>${e.map(([k,p])=>`<tr><td><b>${SLOTS[k].n}</b><div class="muted small">${esc(p.cmd)} @${esc(p.hdr)}${p.init?' · '+esc(p.init):''} · ${k==='DRV'?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' '+esc(Object.entries(p.map).map(([v,l])=>h2(+v)+'='+l).join(', ')):p.kind?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' ('+p.kind+'), auto-calibrated, match '+(p.r*100).toFixed(0)+'%':esc(p.fx)}</div></td><td style="text-align:right"><button data-unpin="${k}">Unpin</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">Nothing pinned yet.</p>'}
+function pinNote(){if(typeof renderSaved==='function')setTimeout(renderSaved,0);const e=Object.entries(slots).filter(([,p])=>p);$('pinList').innerHTML=e.length?`<table><tbody>${e.map(([k,p])=>`<tr><td><b>${SLOTS[k].n}</b><div class="muted small">${esc(p.cmd)} @${esc(p.hdr)}${p.init?' · '+esc(p.init):''} · ${k==='DRV'?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' '+esc(Object.entries(p.map).map(([v,l])=>h2(+v)+'='+l).join(', ')):p.kind?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' ('+p.kind+'), auto-calibrated, match '+(p.r*100).toFixed(0)+'%':esc(p.fx)}</div></td><td style="text-align:right"><button data-unpin="${k}">Unpin</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">Nothing pinned yet.</p>'}
 $('btnPin').onclick=()=>{const k=$('lSlot').value;slots[k]=labP();store.set('slots',slots);pinNote();render()};
 $('pinList').onclick=e=>{const k=e.target.dataset.unpin;if(!k)return;delete slots[k];delete live[k];store.set('slots',slots);pinNote();render()};pinNote();
 
@@ -1611,7 +1619,7 @@ function renderTT(){if(!ttRes.length){$('ttRes').innerHTML='';return}
 $('ttRes').onclick=e=>{const i=e.target.dataset.ttpin;if(i==null)return;const x=ttRes[+i],role=e.target.dataset.role;slots[role]={hdr:x.hdr,cmd:x.cmd,fx:x.fx,unit:'F'};store.set('slots',slots);pinNote();$('ttNote').textContent='Pinned to '+SLOTS[role].n+'.'};
 
 /* ---------- wheel speeds (learned from the ABS module) ---------- */
-var wsCfg=store.get('wheels',null);
+var wsCfg=store.get('wheels',null)||BUILT_IN.wheels;
 var ws={on:false,cmds:null,samples:[],lastT:0};
 async function wsPoll(){
   if(ws.on){if(!ws.cmds){ws.cmds=[];for(const cmd of['2101','2102','2103','2104','2105']){const r=await runReq({hdr:'7B0',cmd});if(!r.err&&r.d.length>=4)ws.cmds.push(cmd)}
@@ -1639,7 +1647,7 @@ function wsFinish(){ws.on=false;$('wsGo').textContent='Start learning';const S=w
   if(!best||best.list.length<2){$('wsNote').textContent='No wheel speeds found in the ABS module data. Copy the 4WD finder report (module 7B0) and send it to me.';return}
   wsCfg={hdr:'7B0',cmd:best.cmd,list:best.list.map(({idx,kind,m,c})=>({idx,kind,m,c})),order:$('wsOrder').value};store.set('wheels',wsCfg);renderWs()}
 function wsNames(){return(wsCfg&&wsCfg.order||$('wsOrder').value).split(',')}
-function renderWs(){if(!wsCfg){$('wsNote').textContent=ws.on?$('wsNote').textContent:'Not learned yet.';return}$('wsOrder').value=wsCfg.order;
+function renderWs(){setTimeout(renderSaved,0);if(!wsCfg){$('wsNote').textContent=ws.on?$('wsNote').textContent:'Not learned yet.';return}$('wsOrder').value=wsCfg.order;
   $('wsNote').textContent=`Learned: ${wsCfg.list.length} wheel speed(s) in ABS block ${wsCfg.cmd} at bytes ${wsCfg.list.map(p=>'ABCDEFGHIJKLMNOP'[p.idx]+(p.kind==='u16'?'+'+'ABCDEFGHIJKLMNOP'[p.idx+1]:'')).join(', ')}.`}
 $('wsGo').onclick=()=>{if(!elm.t)return($('wsNote').textContent='Connect first.');ws.on=true;ws.cmds=null;ws.samples=[];$('wsGo').textContent='Learning…';$('wsNote').textContent='Starting… drive normally.'};
 $('wsStop').onclick=()=>{if(ws.on)wsFinish()};
@@ -1735,6 +1743,15 @@ $('btnAllCodes').onclick=async()=>{if(!elm.t)return setStat('Connect first','');
   $('allCodes').innerHTML=`<h3 style="margin-top:12px">All modules: ${res.length} answered, ${tot} code${tot===1?'':'s'}</h3>`+(res.length?`<table><tbody>${res.map(r=>`<tr><td><b>${esc(r.n)}</b><div class="muted small">${esc(r.h)} · ${r.via}</div></td><td>${r.out.length?r.out.map(c=>`<div><span class="code">${c.code}</span> ${esc(dtcDesc(c.code.slice(0,5)))}${c.st?` <span class="muted small">(${esc(c.st)})</span>`:''}</div>`).join(''):'<span class="pill ok">No codes</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No module answered a trouble-code request. Some Toyota modules only answer Techstream.</p>')+
     `<p class="muted small">Read-only requests. Codes from body, ABS and other modules don't light the check-engine light. Letters after the dash are the fault type. Run "Body gateway 750: every sub-address" on the Toyota PIDs tab first to include those modules.</p>`};
 $('tiles').addEventListener('click',e=>{if(!e.target.closest('[data-fuelu]'))return;cfg.fuelU=cfg.fuelU==='gph'?'mpg':'gph';store.set('cfg',cfg);const sel=$('sFuelU');if(sel)sel.value=cfg.fuelU;render()});
+
+/* ---------- saved readings summary ---------- */
+function renderSaved(){const box=$('savedSum');if(!box)return;const items=[];
+  for(const[k,p]of Object.entries(slots))if(p&&SLOTS[k])items.push(`<div>✓ <b>${esc(SLOTS[k].n)}</b> <span class="muted">${esc(p.cmd)} @${esc(p.hdr)}${BUILT_IN.slots[k]&&BUILT_IN.slots[k].cmd===p.cmd?' · built into the app':''}</span></div>`);
+  if(wsCfg)items.push(`<div>✓ <b>Wheel speeds</b> <span class="muted">${esc(wsCfg.cmd)} @${esc(wsCfg.hdr)}, ${wsCfg.list.length} wheel(s)${BUILT_IN.wheels?' · built into the app':''}</span></div>`);
+  box.innerHTML=items.length?items.join('')+'<p class="muted small" style="margin:6px 0 0">Saved on this device and used automatically every time you connect, so you don\'t need to scan again. To make them permanent in the app itself (new phone, new link, cleared browser), tap Copy and send it to me.</p>':'<p class="muted" style="margin:0">Nothing found yet. Run the finders below once; whatever works is saved and used automatically after that.</p>'}
+$('savedCopy').onclick=async()=>{const out={slots:Object.fromEntries(Object.entries(slots).filter(([,p])=>p)),wheels:wsCfg||null};
+  try{await navigator.clipboard.writeText('Saved readings (build these in):\n'+JSON.stringify(out));$('savedNote').textContent='Copied. Paste it to Claude.'}catch(e){$('savedNote').textContent='Copy blocked by browser.'}};
+(async()=>{try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}})();
 /* ---------- settings & tabs ---------- */
 function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
 const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sFuelU:'fuelU',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
