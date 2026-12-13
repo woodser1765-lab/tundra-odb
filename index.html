@@ -755,7 +755,7 @@ class SimT{
         const fr=['0B4 00 00 00 00 '+h2(sp>>8)+' '+h2(sp&255)+' 00 '+h2(k&255),'2C1 '+h2(Math.round(st.rpm)>>8)+' '+h2(Math.round(st.rpm)&255)+' 00 00 00 00 00 00','3B7 00 00 00 00 00 00 00 00'];
         if(k%2)fr.push('2E6 '+h2(g>>8)+' '+h2(g&255)+' 7F 00 00 00 00 '+h2(k&255));this.cb(fr.join('\r')+'\r')},50);return}
     setTimeout(()=>this.cb(this.reply(cmd)+'\r\r>'),25+Math.random()*30)}
-  async close(){}
+  async close(){if(this.monT){clearInterval(this.monT);this.monT=null}}
   state(){const t=(Date.now()-this.t0)/1000;const cyc=t%120;
     if(window.__simOff)return{t,kph:0,rpm:0,cool:24,maf:0,load:0,trans:24,volt:12.55+Math.random()*0.02};
     if(window.__simCrankAt){const el=(Date.now()-window.__simCrankAt)/1000;if(el<(window.__simCrankSec||1))return{t,kph:0,rpm:170+Math.random()*30,cool:24,maf:1,load:40,trans:24,volt:10.1+Math.random()*0.3}}
@@ -897,9 +897,10 @@ async function connect(){
   if(via!=='sim'&&envBlock(via)){setStat('Can\'t connect here: see the message below','');showView('dash');return}
   const t=new T();setStat('Connecting…','busy');$('btnConn').disabled=true;
   try{
-    await Promise.race([t.open(onData),new Promise((_,rej)=>setTimeout(()=>rej(new Error('No answer from the adapter after 25 seconds. Is it plugged in with the key on, and not connected to another app (like the OBDLink app)?')),25000))]);elm.t=t;elm.buf='';t.onDrop=()=>{clog('!! adapter disconnected');disconnect(true)};
+    await Promise.race([t.open(onData),new Promise((_,rej)=>setTimeout(()=>rej(new Error('No answer from the adapter after 25 seconds. Is it plugged in with the key on, and not connected to another app (like the OBDLink app)?')),25000))]);elm.t=t;elm.buf='';elm.mon=null;elm.wait=null;elm.q=Promise.resolve();t.onDrop=()=>{clog('!! adapter disconnected');disconnect(true)};
     $('simTag').style.display=via==='sim'?'inline-block':'none';
     setStat('Adapter found, starting…','busy');
+    try{await t.write('\r')}catch(e){}await sleep(400);elm.buf='';  // stops a monitor left running (any character ends it), then clears what it printed
     await send('ATZ',4000);await sleep(300);
     for(const c of['ATE0','ATL0','ATS1','ATH1','ATAT1','ATST64','ATSP0'])await send(c);
     let ok=false;
@@ -915,7 +916,7 @@ async function connect(){
   }catch(e){clog('!! '+e.message);setStat(e.name==='NotFoundError'?'No device chosen':('Failed: '+e.message),'');try{await t.close()}catch(_){}elm.t=null}
   $('btnConn').disabled=false}
 async function disconnect(dropped){
-  polling=false;const t=elm.t;elm.t=null;if(elm.wait){const w=elm.wait;elm.wait=null;w('')}
+  polling=false;const t=elm.t;elm.t=null;elm.mon=null;if(typeof bus!=='undefined'&&bus.on){bus.on=false;bus.stopT=Date.now();bus.stop&&bus.stop()}if(elm.wait){const w=elm.wait;elm.wait=null;w('')}
   try{t&&await t.close()}catch(e){}
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
   setStat(dropped?'Connection lost':'Not connected','');if(dropped)speak('lost','O B D connection lost.',0);tripSummary();saveDrive();$('btnConn').textContent='Connect';saveTrip()}
@@ -2157,11 +2158,11 @@ $('busGo').onclick=async()=>{if(!elm.t)return($('busNote').textContent='Connect 
     const tick=setInterval(busRender,1000);
     elm.buf='';elm.mon=busLine;
     const restart=async()=>{ // the ELM drops out of monitor mode on BUFFER FULL; go straight back in
-      while(bus.on){const ended=await new Promise(res=>{elm.wait=res;elm.t.write(bus.cmd+'\r').catch(()=>res('ERROR'))});if(!bus.on||/ERROR/.test(ended))break}};
+      while(bus.on&&elm.t){const ended=await new Promise(res=>{elm.wait=res;elm.t.write(bus.cmd+'\r').catch(()=>res('ERROR'))});if(!bus.on||/ERROR/.test(ended))break}};
     restart();
     await done;clearInterval(tick);
-    await new Promise(res=>{const to=setTimeout(()=>{elm.wait=null;res()},2000);elm.wait=()=>{clearTimeout(to);res()};elm.t.write('\r').catch(()=>res())});
-    elm.mon=null;elm.buf='';await busRestore();bus.stopT=Date.now();busRender();
+    if(elm.t){await new Promise(res=>{const to=setTimeout(()=>{elm.wait=null;res()},2000);elm.wait=()=>{clearTimeout(to);res()};elm.t.write('\r').catch(()=>res())});
+    elm.mon=null;elm.buf='';await busRestore()}else elm.mon=null;bus.stopT=Date.now();busRender();
     const n=Object.keys(bus.ids).length;$('busNote').textContent=n?`Stopped. Heard ${bus.n} messages from ${n} IDs`+(bus.marks.length?`, ${bus.marks.length} marks. Tap Compare marks.`:'. Add marks next time to see what changes.'):'Stopped. Nothing was heard: this port may not pass broadcast traffic (that answers the radar question for this truck).';
   }).catch(e=>{elm.mon=null;$('busNote').textContent='Stopped: '+e.message}).finally(()=>{bus.on=false;$('busGo').disabled=false;$('busStop').disabled=true;$('busMark').disabled=true})};
 $('busStop').onclick=()=>{if(!bus.on)return;bus.on=false;bus.stopT=Date.now();bus.stop&&bus.stop()};
