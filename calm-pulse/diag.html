@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calm Pulse – Bluetooth Diagnostic</title>
+<style>
+  body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.4 system-ui,sans-serif;padding:14px}
+  h1{font-size:19px;margin:6px 0}
+  p{color:#8b949e;font-size:13px;margin:4px 0 10px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:10px;padding:12px;font-size:15px;font-weight:600}
+  button.primary{background:#1f6feb;border-color:#1f6feb}
+  #big{font-size:44px;font-weight:700;text-align:center;margin:8px 0}
+  pre{background:#010409;border:1px solid #30363d;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:55vh;overflow:auto}
+</style>
+</head>
+<body>
+<h1>Bluetooth Diagnostic</h1>
+<p>1) Tap <b>Scan: heart-rate devices</b>. If your watch isn't listed, cancel and tap <b>Scan: all devices</b>. 2) Pick the watch and leave it running 60 seconds. 3) Tap <b>Copy log</b> and paste it to Claude.</p>
+<div class="btns">
+  <button class="primary" id="hr">Scan: heart-rate devices</button>
+  <button id="all">Scan: all devices</button>
+  <button id="stop">Disconnect</button>
+  <button id="copy">Copy log</button>
+</div>
+<div id="big">-- bpm</div>
+<pre id="log"></pre>
+
+<script>
+const $ = id => document.getElementById(id);
+const t0 = Date.now();
+function log(msg) { const line = '[' + ((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's] ' + msg; $('log').textContent += line + '\n'; $('log').scrollTop = 1e9; }
+const hex = dv => [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map(b => b.toString(16).padStart(2, '0')).join(' ');
+
+// Services to request access to so we can list them (standard + Fossil/Citizen hybrid custom service)
+const OPTIONAL = ['heart_rate', 'battery_service', 'device_information', 'generic_access',
+  '3dda0001-957f-7d4a-34a6-74696673696d', '0000180a-0000-1000-8000-00805f9b34fb', '0000fef5-0000-1000-8000-00805f9b34fb'];
+let device = null, hrCount = 0, hrTimer = null;
+
+(async function env() {
+  log('Page: ' + location.href);
+  log('Secure context (https): ' + window.isSecureContext);
+  log('User agent: ' + navigator.userAgent);
+  log('Web Bluetooth API present: ' + !!navigator.bluetooth);
+  if (navigator.bluetooth && navigator.bluetooth.getAvailability) {
+    try { log('Bluetooth adapter available: ' + await navigator.bluetooth.getAvailability()); } catch (e) { log('getAvailability error: ' + e.message); }
+  }
+  if (navigator.bluetooth && navigator.bluetooth.getDevices) {
+    try { const d = await navigator.bluetooth.getDevices(); log('Previously permitted devices: ' + (d.map(x => x.name || x.id).join(', ') || 'none')); } catch (e) {}
+  }
+  log('--- ready ---');
+})();
+
+async function scan(all) {
+  try {
+    const opts = all ? { acceptAllDevices: true, optionalServices: OPTIONAL }
+                     : { filters: [{ services: ['heart_rate'] }], optionalServices: OPTIONAL };
+    log('Scanning (' + (all ? 'all devices' : 'heart-rate service filter') + ')…');
+    device = await navigator.bluetooth.requestDevice(opts);
+    log('Picked: name="' + (device.name || '(none)') + '" id=' + device.id);
+    device.addEventListener('gattserverdisconnected', () => log('!! GATT disconnected'));
+    log('Connecting GATT…');
+    const server = await device.gatt.connect();
+    log('GATT connected: ' + server.connected);
+
+    let services = [];
+    try { services = await server.getPrimaryServices(); } catch (e) { log('getPrimaryServices error: ' + e.name + ': ' + e.message); }
+    log('Services visible (' + services.length + '):');
+    for (const s of services) {
+      log('  service ' + s.uuid);
+      try {
+        for (const c of await s.getCharacteristics()) {
+          const p = Object.entries(c.properties).filter(([k, v]) => v === true).map(([k]) => k).join(',');
+          log('    char ' + c.uuid + ' [' + p + ']');
+        }
+      } catch (e) { log('    (chars error: ' + e.message + ')'); }
+    }
+
+    let hrSvc;
+    try { hrSvc = await server.getPrimaryService('heart_rate'); log('Heart-rate service: FOUND'); }
+    catch (e) { log('Heart-rate service: NOT FOUND (' + e.name + '). The watch is not sharing HR over Bluetooth.'); return; }
+    const ch = await hrSvc.getCharacteristic('heart_rate_measurement');
+    ch.addEventListener('characteristicvaluechanged', e => {
+      const dv = e.target.value, f = dv.getUint8(0);
+      const bpm = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
+      const contact = (f & 4) ? ((f & 2) ? 'yes' : 'NO') : 'n/a';
+      hrCount++; $('big').textContent = bpm + ' bpm';
+      log('HR #' + hrCount + ': ' + bpm + ' bpm  contact=' + contact + '  raw=' + hex(dv));
+    });
+    await ch.startNotifications();
+    log('Subscribed to heart-rate notifications. Waiting up to 60 s…');
+    clearTimeout(hrTimer);
+    hrTimer = setTimeout(() => log('60 s check: received ' + hrCount + ' HR readings.' + (hrCount ? '' : ' None — HR is probably not being measured (start a workout on the watch / enable whole-day HR).')), 60000);
+  } catch (e) {
+    log('ERROR ' + e.name + ': ' + e.message);
+  }
+}
+$('hr').onclick = () => scan(false);
+$('all').onclick = () => scan(true);
+$('stop').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); log('Disconnect requested.'); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('log').textContent); log('(log copied)'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('log')); getSelection().removeAllRanges(); getSelection().addRange(r); log('(select-all done — long-press Copy)'); }
+};
+</script>
+</body>
+</html>

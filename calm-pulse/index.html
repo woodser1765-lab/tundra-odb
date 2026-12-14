@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Calm Pulse</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--dim:#8b949e;
+        --calm:#3fb950;--rising:#d29922;--heated:#f85149;--info:#58a6ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+       padding:env(safe-area-inset-top) 14px 40px}
+  h1{font-size:20px;margin:14px 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+  .hero{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bpm{font-size:72px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .bpm small{font-size:18px;color:var(--dim);font-weight:500}
+  .pill{padding:8px 14px;border-radius:999px;font-weight:700;font-size:18px;background:#21262d;color:var(--dim);text-align:center;min-width:120px}
+  .pill.calm{background:rgba(63,185,80,.15);color:var(--calm)}
+  .pill.rising{background:rgba(210,153,34,.15);color:var(--rising)}
+  .pill.heated{background:rgba(248,81,73,.18);color:var(--heated)}
+  .pill.calibrating{background:rgba(88,166,255,.15);color:var(--info)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#0d1117;border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--dim)}
+  canvas{width:100%;height:150px;display:block}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{background:#21262d;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:15px;font-weight:600}
+  button.primary{background:#1f6feb;border-color:#1f6feb}
+  button:disabled{opacity:.45}
+  label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  label.row:first-of-type{border-top:0}
+  input[type=number]{width:80px;background:#0d1117;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:15px;text-align:right}
+  input[type=range]{width:100%}
+  #status{font-size:13px;color:var(--dim);margin-top:8px;min-height:18px}
+  .note{font-size:13px;color:var(--dim)}
+  details summary{font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+
+<h1>Calm Pulse</h1>
+<div class="sub">Heart-rate side of the anti-road-rage feature. Standalone now, built to drop into Tundra Command later. <a href="diag.html" style="color:#58a6ff">Bluetooth diagnostic</a></div>
+
+<div class="card">
+  <div class="hero">
+    <div class="bpm" id="bpm">--<small> bpm</small></div>
+    <div class="pill" id="pill">Not connected</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="base">--</b><span>Baseline</span></div>
+    <div class="stat"><b id="rise">--</b><span>Rise</span></div>
+    <div class="stat"><b id="nudges">0</b><span>Nudges</span></div>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div class="card">
+  <canvas id="chart"></canvas>
+  <div class="note">Last 10 minutes. Dashed line = your baseline; shaded band = alert threshold.</div>
+</div>
+
+<div class="card">
+  <div class="btns">
+    <button class="primary" id="btnConnect">Connect watch</button>
+    <button id="btnAll">Show all devices</button>
+    <button id="btnDemo">Demo mode</button>
+    <button id="btnStop" disabled>Disconnect</button>
+    <button id="btnBase">Set baseline now</button>
+    <button id="btnVoice">Test voice</button>
+    <button id="btnExport">Export CSV</button>
+    <button id="btnClear">Clear log</button>
+  </div>
+  <p class="note">Nudges are spoken, so you never need to look at this screen while moving. Glance only when stopped.</p>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Settings (starting values: tune from your own drives)</summary>
+    <label class="row">Alert when HR is this far above baseline (bpm) <input type="number" id="cfgRise" min="5" max="50"></label>
+    <label class="row">…for at least (seconds) <input type="number" id="cfgSustain" min="5" max="300"></label>
+    <label class="row">Minimum gap between nudges (seconds) <input type="number" id="cfgCooldown" min="30" max="1800"></label>
+    <label class="row">Calibration time at start (seconds) <input type="number" id="cfgCal" min="30" max="600"></label>
+    <label class="row">Spoken nudges <input type="checkbox" id="cfgVoice"></label>
+    <label class="row">Buzz the watch (via phone notification) <input type="checkbox" id="cfgBuzz"></label>
+    <button id="btnBuzz" style="width:100%;margin-top:6px">Test watch buzz</button>
+    <p class="note">Gadgetbridge forwards this notification to the watch, which vibrates. In Gadgetbridge: allow Chrome in the Applications list, and allow notifications while the phone screen is on.</p>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Integration test (simulates the OBD heat meter)</summary>
+    <p class="note">When Tundra Command feeds its driving heat (0–100), a nudge needs both an elevated heart rate and heated driving, or a heart-rate rise twice the threshold. Without driving data, heart rate alone decides.</p>
+    <label class="row">Send driving heat <input type="checkbox" id="heatOn"></label>
+    <input type="range" id="heat" min="0" max="100" value="20">
+    <div class="note">Driving heat: <b id="heatVal">20</b></div>
+  </details>
+</div>
+
+<!-- ============================================================
+     CALM PULSE CORE (no DOM). When merging into Tundra Command,
+     move this block into calm-pulse.js and include it.
+     Public API:
+       const cp = new CalmPulse(config)
+       cp.pushHr(bpm, timeMs?, contact?)    feed a heart-rate reading
+       cp.setDrivingHeat(0..100)            feed OBD heat meter value
+       cp.setBaseline(bpm) / cp.recalibrate() / cp.baselineFromRecent(sec)
+       cp.tick()                            call ~1/s to detect stale data
+       cp.on('hr'|'state'|'nudge'|'baseline'|'contact', fn)
+       cp.toCSV()
+     HeartRateLink(onHr, onStatus): Web Bluetooth transport for any
+     watch/strap exposing the standard Heart Rate service (0x180D).
+     ============================================================ -->
+<script id="calm-pulse-core">
+(function (global) {
+  const DEFAULTS = { riseBpm: 12, sustainSec: 30, cooldownSec: 180, calibrateSec: 120,
+                     staleSec: 30, heatThreshold: 50, heatFreshSec: 10 };
+
+  function median(a) {
+    if (!a.length) return null;
+    const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  class CalmPulse {
+    constructor(cfg = {}) { this.cfg = { ...DEFAULTS, ...cfg }; this.listeners = {}; this.samples = []; this.reset(); }
+    reset() {
+      this.baseline = null; this.calStart = null; this.calVals = [];
+      this.elevSince = null; this.lastNudge = 0; this.state = 'idle';
+      this.drivingHeat = null; this.drivingHeatAt = 0; this.lastHrAt = 0; this.lastHr = null;
+    }
+    configure(cfg) { Object.assign(this.cfg, cfg); }
+    on(ev, fn) { (this.listeners[ev] ||= []).push(fn); return () => { this.listeners[ev] = this.listeners[ev].filter(f => f !== fn); }; }
+    emit(ev, d) { (this.listeners[ev] || []).forEach(f => { try { f(d); } catch (e) { console.error(e); } }); }
+    setState(s) { if (s !== this.state) { this.state = s; this.emit('state', s); } }
+    setBaseline(bpm) { this.baseline = Math.round(bpm); this.calStart = null; this.calVals = []; this.emit('baseline', this.baseline); }
+    recalibrate() { this.baseline = null; this.calStart = null; this.calVals = []; this.elevSince = null; this.setState('calibrating'); this.emit('baseline', null); }
+    baselineFromRecent(sec = 60) {
+      const t = Date.now(), v = this.samples.filter(x => t - x.t <= sec * 1000).map(x => x.bpm);
+      if (v.length < 5) return false;
+      this.setBaseline(median(v)); return true;
+    }
+    setDrivingHeat(v) { this.drivingHeat = Math.max(0, Math.min(100, Number(v))); this.drivingHeatAt = Date.now(); }
+
+    pushHr(bpm, t = Date.now(), contact = true) {
+      if (!contact || !(bpm > 25 && bpm < 230)) { this.emit('contact', false); return; }
+      this.lastHr = bpm; this.lastHrAt = t;
+      if (this.baseline == null) {
+        if (this.calStart == null) { this.calStart = t; this.calVals = []; }
+        this.calVals.push(bpm);
+        if (t - this.calStart >= this.cfg.calibrateSec * 1000 && this.calVals.length >= 10) this.setBaseline(median(this.calVals));
+      }
+      const s = { t, bpm, baseline: this.baseline, rise: this.baseline == null ? null : bpm - this.baseline, state: this.state, heat: null };
+      this.samples.push(s);
+      if (this.samples.length > 20000) this.samples.shift();
+      this.evaluate(t);
+      s.state = this.state;
+      s.heat = this.heatFresh(t) ? this.drivingHeat : null;
+      this.emit('hr', s);
+    }
+    heatFresh(t) { return this.drivingHeat != null && t - this.drivingHeatAt < this.cfg.heatFreshSec * 1000; }
+
+    evaluate(t) {
+      if (this.baseline == null) { this.setState('calibrating'); return; }
+      // Smooth: median of the last 10 s, so one bad wrist reading can't trigger a nudge
+      const recent = this.samples.filter(x => t - x.t <= 10000).map(x => x.bpm);
+      const rise = median(recent) - this.baseline;
+      if (rise < this.cfg.riseBpm) { this.elevSince = null; this.setState('calm'); return; }
+      if (this.elevSince == null) this.elevSince = t;
+      const sustained = t - this.elevSince >= this.cfg.sustainSec * 1000;
+      const heated = this.heatFresh(t)
+        ? sustained && (this.drivingHeat >= this.cfg.heatThreshold || rise >= this.cfg.riseBpm * 2)
+        : sustained;
+      this.setState(heated ? 'heated' : 'rising');
+      if (heated && t - this.lastNudge >= this.cfg.cooldownSec * 1000) {
+        this.lastNudge = t;
+        this.emit('nudge', { t, rise: Math.round(rise), drivingHeat: this.heatFresh(t) ? this.drivingHeat : null });
+      }
+    }
+    tick() {
+      if (this.lastHrAt && Date.now() - this.lastHrAt > this.cfg.staleSec * 1000) this.setState('stale');
+    }
+    toCSV() {
+      const rows = ['time_iso,bpm,baseline,rise,state,driving_heat'];
+      for (const s of this.samples)
+        rows.push([new Date(s.t).toISOString(), s.bpm, s.baseline ?? '', s.rise ?? '', s.state, s.heat ?? ''].join(','));
+      return rows.join('\n');
+    }
+  }
+
+  class HeartRateLink {
+    constructor(onHr, onStatus) { this.onHr = onHr; this.onStatus = onStatus; this.retry = 0; this.timer = null; this.manualStop = false; }
+    async connect(acceptAll = false) {
+      if (!navigator.bluetooth) throw new Error('Web Bluetooth not available here. Open this page in Chrome on Android over https.');
+      const opts = acceptAll
+        ? { acceptAllDevices: true, optionalServices: ['heart_rate', 'battery_service'] }
+        : { filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service'] };
+      this.device = await navigator.bluetooth.requestDevice(opts);
+      this.device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
+      this.manualStop = false; this.retry = 0;
+      await this._attach();
+    }
+    async _attach() {
+      this.onStatus('connecting', this.device.name);
+      const server = await this.device.gatt.connect();
+      let svc;
+      try { svc = await server.getPrimaryService('heart_rate'); }
+      catch (e) { throw new Error('This device has no standard heart-rate service. In Gadgetbridge, turn on "3rd party realtime HR access" and "Visible while connected".'); }
+      const ch = await svc.getCharacteristic('heart_rate_measurement');
+      ch.addEventListener('characteristicvaluechanged', e => this._parse(e.target.value));
+      await ch.startNotifications();
+      this.retry = 0;
+      this.onStatus('connected', this.device.name);
+      try {
+        const b = await server.getPrimaryService('battery_service');
+        const v = await (await b.getCharacteristic('battery_level')).readValue();
+        this.onStatus('battery', v.getUint8(0));
+      } catch (e) { /* battery is optional */ }
+    }
+    _parse(dv) {
+      const f = dv.getUint8(0);
+      const bpm = (f & 0x01) ? dv.getUint16(1, true) : dv.getUint8(1);
+      const contactSupported = (f & 0x04) !== 0;
+      const contact = !contactSupported || (f & 0x02) !== 0;
+      this.onHr(bpm, contact);
+    }
+    _onDisconnect() {
+      if (this.manualStop || this.timer) return;
+      this.onStatus('disconnected');
+      const delay = Math.min(30000, 2000 * 2 ** this.retry++);
+      this.onStatus('retrying', Math.round(delay / 1000));
+      this.timer = setTimeout(async () => {
+        this.timer = null;
+        try { await this._attach(); } catch (e) { this.onStatus('error', e.message); this._onDisconnect(); }
+      }, delay);
+    }
+    disconnect() {
+      this.manualStop = true;
+      if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+      if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
+    }
+  }
+
+  global.CalmPulse = CalmPulse;
+  global.HeartRateLink = HeartRateLink;
+})(window);
+</script>
+
+<!-- ============================================================
+     STANDALONE UI (replace with Tundra Command's UI when merging)
+     ============================================================ -->
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('calmpulse.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('calmpulse.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  const cfg = store.get('cfg', { riseBpm: 12, sustainSec: 30, cooldownSec: 180, calibrateSec: 120, voice: true });
+  const cp = new CalmPulse(cfg);
+  const savedBase = store.get('baseline', null);
+  let nudgeCount = 0, demoTimer = null, wakeLock = null, link = null;
+
+  // ---- settings ----
+  const fields = { cfgRise: 'riseBpm', cfgSustain: 'sustainSec', cfgCooldown: 'cooldownSec', cfgCal: 'calibrateSec' };
+  for (const [id, key] of Object.entries(fields)) {
+    $(id).value = cfg[key];
+    $(id).addEventListener('change', () => { cfg[key] = Number($(id).value); cp.configure({ [key]: cfg[key] }); store.set('cfg', cfg); });
+  }
+  $('cfgVoice').checked = cfg.voice;
+  $('cfgVoice').addEventListener('change', () => { cfg.voice = $('cfgVoice').checked; store.set('cfg', cfg); });
+
+  // ---- voice nudges (AAA tips: breathe before you react, don't take the bait, choose time over tension) ----
+  const PHRASES = [
+    'Easy. Take one slow breath.',
+    'Let it go. It is not worth it.',
+    'Back off a little and give yourself room.',
+    'Time over tension. A few seconds will not matter.',
+    'Slow breath in, longer breath out.'
+  ];
+  let phraseIdx = 0;
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.9; u.pitch = 0.95;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+
+  // ---- status / wake lock ----
+  function status(msg) { $('status').textContent = msg; }
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (link || demoTimer)) keepAwake(); });
+  function setRunning(on) { $('btnStop').disabled = !on; $('btnConnect').disabled = on; $('btnAll').disabled = on; $('btnDemo').disabled = on; }
+
+  // ---- core events ----
+  const LABELS = { idle: 'Not connected', calibrating: 'Calibrating', calm: 'Calm', rising: 'Rising', heated: 'Heated', stale: 'No data' };
+  cp.on('state', s => {
+    $('pill').className = 'pill ' + s; $('pill').textContent = LABELS[s] || s;
+    if (s === 'stale') status('No heart rate for ' + cp.cfg.staleSec + ' s. Start a workout on the watch or turn on all-day heart rate.');
+    if (s === 'calibrating') status('Learning your baseline. Drive normally for ' + cp.cfg.calibrateSec / 60 + ' min, or tap "Set baseline now" while calm.');
+  });
+  cp.on('baseline', b => { $('base').textContent = b ?? '--'; if (b != null) { store.set('baseline', b); status('Baseline set to ' + b + ' bpm.'); } });
+  cp.on('contact', () => status('Watch reports no skin contact. Snug the band.'));
+  cp.on('hr', s => {
+    $('bpm').innerHTML = s.bpm + '<small> bpm</small>';
+    $('rise').textContent = s.rise == null ? '--' : (s.rise > 0 ? '+' : '') + s.rise;
+    if (cp.samples.length % 30 === 0) store.set('log', cp.samples.slice(-3600));
+  });
+  // ---- watch buzz: a phone notification that Gadgetbridge forwards to the watch ----
+  let swReg = null;
+  async function enableBuzz() {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) { status('Notifications are not supported in this browser.'); return false; }
+    try {
+      swReg = await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { status('Notification permission was not granted, so the watch cannot buzz.'); return false; }
+      return true;
+    } catch (e) { status('Could not set up notifications: ' + e.message + ' (needs the https GitHub Pages link with sw.js next to this page).'); return false; }
+  }
+  async function buzz(text) {
+    if (!swReg && !(await enableBuzz())) return;
+    try {
+      await swReg.showNotification('Calm Pulse', { body: text, tag: 'calm-pulse', renotify: true, silent: false, vibrate: [300, 150, 300] });
+    } catch (e) { status('Buzz failed: ' + e.message); }
+  }
+  $('cfgBuzz').checked = !!cfg.buzz;
+  $('cfgBuzz').addEventListener('change', async () => {
+    cfg.buzz = $('cfgBuzz').checked && await enableBuzz();
+    $('cfgBuzz').checked = cfg.buzz; store.set('cfg', cfg);
+  });
+  $('btnBuzz').onclick = () => buzz('Test buzz. If your watch vibrated, alerts will work.');
+  if (cfg.buzz && 'serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => { swReg = r || null; }).catch(() => {});
+
+  cp.on('nudge', n => {
+    nudgeCount++; $('nudges').textContent = nudgeCount;
+    const phrase = PHRASES[phraseIdx++ % PHRASES.length];
+    if (cfg.voice) speak(phrase);
+    if (cfg.buzz) buzz(phrase);
+    status('Nudge at ' + new Date(n.t).toLocaleTimeString() + ': +' + n.rise + ' bpm' + (n.drivingHeat != null ? ', driving heat ' + n.drivingHeat : ''));
+  });
+
+  // restore last log
+  const oldLog = store.get('log', []);
+  if (Array.isArray(oldLog)) cp.samples.push(...oldLog);
+
+  function start() {
+    cp.reset();
+    if (savedBase && cp.cfg) { cp.setBaseline(savedBase); status('Using saved baseline ' + savedBase + ' bpm. Tap "Set baseline now" when calm to update it.'); }
+    else cp.recalibrate();
+    setRunning(true); keepAwake();
+  }
+
+  // ---- watch connection ----
+  async function connect(all) {
+    link = new HeartRateLink(
+      (bpm, contact) => cp.pushHr(bpm, Date.now(), contact),
+      (kind, info) => {
+        if (kind === 'connecting') status('Connecting to ' + (info || 'watch') + '…');
+        if (kind === 'connected') status('Connected to ' + (info || 'watch') + '. Waiting for heart rate…');
+        if (kind === 'battery') status($('status').textContent + ' Battery ' + info + '%.');
+        if (kind === 'retrying') status('Connection lost. Retrying in ' + info + ' s…');
+        if (kind === 'error') status(info);
+      });
+    try { await link.connect(all); start(); }
+    catch (e) { link = null; if (e.name !== 'NotFoundError') status(e.message); else status('No device picked.'); }
+  }
+  $('btnConnect').onclick = () => connect(false);
+  $('btnAll').onclick = () => connect(true);
+
+  // ---- demo mode: resting ~70 with a stress spike every ~2 min ----
+  $('btnDemo').onclick = () => {
+    start(); if (!savedBase) cp.setBaseline(70);
+    let t0 = Date.now();
+    demoTimer = setInterval(() => {
+      const sec = (Date.now() - t0) / 1000, cycle = sec % 120;
+      const spike = cycle > 60 && cycle < 110 ? 26 * Math.sin(Math.PI * (cycle - 60) / 50) : 0;
+      cp.pushHr(Math.round(70 + spike + (Math.random() * 4 - 2)));
+    }, 1000);
+    status('Demo mode: a simulated stress spike happens every 2 minutes.');
+  };
+
+  $('btnStop').onclick = () => {
+    if (link) { link.disconnect(); link = null; }
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    try { wakeLock && wakeLock.release(); } catch (e) {}
+    store.set('log', cp.samples.slice(-3600));
+    cp.setState('idle'); setRunning(false); status('Stopped.');
+  };
+  $('btnBase').onclick = () => { if (!cp.baselineFromRecent(60)) status('Need about a minute of readings first.'); };
+  $('btnVoice').onclick = () => speak(PHRASES[0]);
+  $('btnExport').onclick = () => {
+    const blob = new Blob([cp.toCSV()], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'calm-pulse-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('btnClear').onclick = () => { cp.samples.length = 0; store.set('log', []); nudgeCount = 0; $('nudges').textContent = 0; status('Log cleared.'); };
+
+  // ---- integration test slider ----
+  $('heat').oninput = () => { $('heatVal').textContent = $('heat').value; };
+  setInterval(() => { if ($('heatOn').checked) cp.setDrivingHeat($('heat').value); cp.tick(); draw(); }, 1000);
+
+  // ---- chart ----
+  const cv = $('chart'), ctx = cv.getContext('2d');
+  function draw() {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const now = Date.now(), span = 600000;
+    const pts = cp.samples.filter(s => now - s.t <= span);
+    const base = cp.baseline;
+    let lo = 50, hi = 130;
+    if (pts.length) { lo = Math.min(...pts.map(p => p.bpm), base ?? 999) - 8; hi = Math.max(...pts.map(p => p.bpm), (base ?? 0) + cp.cfg.riseBpm) + 8; }
+    const x = t => w - (now - t) / span * w, y = v => h - (v - lo) / (hi - lo) * h;
+    if (base != null) {
+      ctx.fillStyle = 'rgba(248,81,73,.10)'; ctx.fillRect(0, 0, w, y(base + cp.cfg.riseBpm));
+      ctx.strokeStyle = '#8b949e'; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(0, y(base)); ctx.lineTo(w, y(base)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const colors = { calm: '#3fb950', rising: '#d29922', heated: '#f85149', calibrating: '#58a6ff' };
+    ctx.lineWidth = 2.5;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].t - pts[i - 1].t > 15000) continue;
+      ctx.strokeStyle = colors[pts[i].state] || '#58a6ff';
+      ctx.beginPath(); ctx.moveTo(x(pts[i - 1].t), y(pts[i - 1].bpm)); ctx.lineTo(x(pts[i].t), y(pts[i].bpm)); ctx.stroke();
+    }
+    ctx.fillStyle = '#8b949e'; ctx.font = '11px system-ui';
+    ctx.fillText(Math.round(hi) + '', 4, 12); ctx.fillText(Math.round(lo) + '', 4, h - 4);
+  }
+  window.addEventListener('resize', draw); draw();
+
+  if (!navigator.bluetooth) status('Bluetooth isn\'t available in this browser. Demo mode still works. For the watch, open this in Chrome on Android from your GitHub Pages link.');
+})();
+</script>
+</body>
+</html>
