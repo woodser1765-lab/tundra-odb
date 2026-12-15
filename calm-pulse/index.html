@@ -198,7 +198,7 @@
       if (!navigator.bluetooth) throw new Error('Web Bluetooth not available here. Open this page in Chrome on Android over https.');
       const opts = acceptAll
         ? { acceptAllDevices: true, optionalServices: ['heart_rate', 'battery_service'] }
-        : { filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service'] };
+        : { filters: [{ services: ['heart_rate'] }, { namePrefix: 'Citizen' }, { namePrefix: 'CZ' }], optionalServices: ['heart_rate', 'battery_service'] };
       this.device = await navigator.bluetooth.requestDevice(opts);
       this.device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
       this.manualStop = false; this.retry = 0;

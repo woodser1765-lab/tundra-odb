@@ -55,7 +55,7 @@ let device = null, hrCount = 0, hrTimer = null;
 async function scan(all) {
   try {
     const opts = all ? { acceptAllDevices: true, optionalServices: OPTIONAL }
-                     : { filters: [{ services: ['heart_rate'] }], optionalServices: OPTIONAL };
+                     : { filters: [{ services: ['heart_rate'] }, { namePrefix: 'Citizen' }, { namePrefix: 'CZ' }], optionalServices: OPTIONAL };
     log('Scanning (' + (all ? 'all devices' : 'heart-rate service filter') + ')…');
     device = await navigator.bluetooth.requestDevice(opts);
     log('Picked: name="' + (device.name || '(none)') + '" id=' + device.id);
