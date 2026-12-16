@@ -1726,7 +1726,7 @@ requestAnimationFrame(frame);
 /* ---------- discovery: find values on this truck by comparing snapshots ---------- */
 /* block keys are "HDR:CMD", e.g. "7B0:2109"; all requests here are read-only (mode 21 data reads, 3E tester-present) */
 const MODS=['7B0','7E0','7E1','7C0','7E2','7D0','7C4','7A1','7A2','7B1','781','791','7C8'];
-const disc=Object.assign({blocks:[],snaps:[],mods:[]},store.get('disc',{}));const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const disc=Object.assign({blocks:[],snaps:[],mods:[]},store.get('disc',{}));const LET=Array.from({length:64},(_,i)=>i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26));
 const saveDisc=()=>store.set('disc',disc);
 const kH=k=>k.split(':')[0],kC=k=>k.split(':')[1];
 async function readBlock(hdr,cmd){const r=await runReq({hdr,cmd});return r.err?null:r.d}
