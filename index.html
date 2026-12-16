@@ -639,6 +639,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Low tire warning (psi, 0 = off)<input id="sTireLow" type="number" step="1"></label>
       <label class="f">Flip side-tilt direction<select id="sRollFlip"><option value="0">No</option><option value="1">Yes</option></select></label>
       <label class="f">USB baud rate<select id="sBaud"><option>38400</option><option>115200</option><option>9600</option><option>500000</option></select></label>
+      <label class="f" id="fuelTypeF">Fuel you normally buy<select id="sFuelType"><option value="e10">Regular gas (E10 or less)</option><option value="e85">E85</option><option value="mix">A mix of both</option></select></label>
       <label class="f">Fuel display<select id="sFuelU"><option value="mpg">Miles per gallon (L/100km)</option><option value="gph">Gallons per hour (L/h)</option></select></label>
       <label class="f">Smoothing (average over)<select id="sSmooth"><option value="0">Off (live)</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       <label class="f">Smooth which readings<select id="sSmoothG"><option value="tiles">Tiles only</option><option value="all">Tiles, gauges and HUD</option></select></label>
@@ -706,7 +707,7 @@ const wantGarage=/[?&]garage=1/.test(location.search);
 if(VEH_SET==='mustang'&&!wantGarage){location.replace('mustang/')}
 const VK=VEHICLES[VEH_SET]?VEH_SET:'tundra',VP=VEHICLES[VK],VPRE=VK==='tundra'?'tobd.':'tobd.'+VK+'.';
 const store={get(k,d){try{const v=localStorage.getItem(VPRE+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(VPRE+k,JSON.stringify(v))}catch(e){}}};
-const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',fuelU:'mpg',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
+const cfg=Object.assign({ratio:18.1,steerFlip:'0',tireLow:0,rollFlip:'0',gas:3.00,units:'us',tank:26.4,afr:14.7,mpgCor:0,cool:230,trans:230,volt:12.2,baud:'38400',wake:'1',fuelU:'mpg',fuelType:'e10',smooth:0,smoothG:'tiles',chg:13.2,axle:4.30,tire:32},store.get('cfg',{}));
 const C2F=c=>c*9/5+32, KM2MI=0.621371;
 const conEl=$('con');let conLines=[];
 function clog(s){conLines.push(s);if(conLines.length>400)conLines=conLines.slice(-300);conEl.textContent=conLines.join('\n');conEl.scrollTop=conEl.scrollHeight}
@@ -780,11 +781,11 @@ class SimT{
     const m=c.slice(0,2),p=c.slice(2,4);
     if(m==='01'&&c.length>4){const out=[0x41];for(let i=2;i+1<c.length;i+=2){const one=this.reply('01'+c.slice(i,i+2));if(/NO DATA/.test(one))continue;const b=one.split('\r').map(l=>l.split(' ').slice(1).map(x=>parseInt(x,16)));
         let data=b[0][0]>>4===0?b[0].slice(1,1+b[0][0]):[];out.push(...data.slice(1))}return out.length>1?this.frame('7E8',out):'NO DATA'}
-    if(m==='01'){const v={'00':[0xBF,0xBF,0xB8,0x13],'20':[0x80,0x07,0xF0,0x19],'40':[0xFE,0xD0,0x80,0x00],
+    if(m==='01'){const v={'00':[0xBF,0xBF,0xB8,0x13],'20':[0x80,0x07,0xF0,0x19],'40':[0xFE,0xD0,0xC0,0x00],
       '01':[window.__simMil?0x81:0x00,0x07,0x65,0x04],'04':[r(s.load*2.55)],'05':[r(s.cool+40)],'06':[128+3],'07':[128+5],'08':[128+2],'09':[128+6],
       '0B':[r(40+s.load/2)],'0C':[(r(s.rpm*4)>>8)&255,r(s.rpm*4)&255],'0D':[r(s.kph)],'0E':[r((10+64)*2)],'0F':[r(28+40)],
       '10':[(r(s.maf*100)>>8)&255,r(s.maf*100)&255],'11':[r((12+s.kph/5)*2.55)],'1F':[0,r(s.t)&255],'21':[0,0],'2F':[r(0.62*255)],
-      '31':[0x0C,0x80],'33':[101],'42':[0x37,0x6E],'46':[r(25+40)]}[p];
+      '31':[0x0C,0x80],'33':[101],'42':[0x37,0x6E],'46':[r(25+40)],'52':[0xC7]}[p];
       if(!v)return'NO DATA';return this.frame('7E8',[0x41,parseInt(p,16),...v])}
     if(c==='03')return this.frame('7E8',window.__simMil?[0x43,1,0x01,0x71]:[0x43,0]);
     if(c==='07')return this.frame('7E8',[0x47,1,0x01,0x71]);
@@ -1100,7 +1101,7 @@ function tileHTML(code){
   else{const p=P[code];k=p.n;d=p.d;if(!supported.has(code)&&elm.t)na=true;if(live[code]!=null){[v,u]=disp(code,sv(code));stale=Date.now()-liveT[code]>20000}else u=disp(code,0)[1]}
   let cls='tile';const wF=x=>cfg.units==='us'?x:(x-32)*5/9;
   if(v!=null){if(code==='05'&&v>=wF(cfg.cool))cls+=' bad';if((code==='TT'||code==='TT2')&&v>=wF(cfg.trans))cls+=' bad';if(code==='MIS'&&v>0)cls+=' warn';if(code==='42'&&v<cfg.volt)cls+=' warn';
-    if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn'}
+    if(/0[6-9]/.test(code)&&Math.abs(v)>=10)cls+=' warn';if(code==='52'&&cfg.fuelType==='e10'&&v>30)cls+=' bad'}
   if(na)cls+=' na';
   return`<div class="${cls}"${code==='MPG'?' data-fuelu="1" role="button" tabindex="0" style="cursor:pointer"':''}><div class="k">${esc(k)}${stale?' (old)':''}</div><div class="v">${v==null?'—':v.toFixed(d)}<span class="u">${na?'n/a':esc(u)}</span></div></div>`}
 function renderTiles(){$('tiles').innerHTML=TILES.filter(c=>!VP.tilesHide.includes(c)).filter(c=>!(elm.t&&!['TT','TT2','GEAR','MIS','MPG'].includes(c)&&!supported.has(c)&&!['05','42','04','11','0F','52'].includes(c))).map(tileHTML).join('')}
@@ -1145,6 +1146,8 @@ function health(){
   if(hist.rpmIdle.length>30){const m=hist.rpmIdle.reduce((a,b)=>a+b)/hist.rpmIdle.length;const sd=Math.sqrt(hist.rpmIdle.reduce((a,b)=>a+(b-m)**2,0)/hist.rpmIdle.length);
     add(sd<50,`Idle: ${Math.round(m)} rpm, varies ±${Math.round(sd)}. ${sd>=50?'Unsteady idle: check the throttle body, vacuum leaks and the MAF sensor.':''}`)}else add(null,'Idle stability: needs about 30 s stopped with the engine running.');
   if(hist.cool.length>20){const[t0,c0]=hist.cool[0],[t1,c1]=hist.cool[hist.cool.length-1];if(t1-t0>900&&c0<40)add(c1>=75,`Warm-up: coolant reached ${disp('05',c1)[0].toFixed(0)}${cfg.units==='us'?'°F':'°C'} after ${Math.round((t1-t0)/60)} min. ${c1<75?'Slow warm-up can mean a stuck-open thermostat.':''}`)}
+  if(live['52']!=null){const e=live['52'];const want=cfg.fuelType==='e85'?[60,90]:cfg.fuelType==='e10'?[0,14]:[0,90];const ok=e>=want[0]&&e<=want[1];
+    add(ok,`Ethanol: the engine computer estimates ${Math.round(e)}% ethanol in the tank. ${ok?'That fits the fuel you buy.':cfg.fuelType==='e10'?'Settings say you buy regular gas (change it under Settings if you fill with E85), so this estimate is too high. The computer then adds fuel for ethanol that isn\'t there and the fuel trims go negative to pull it back. This is the "elevated alcohol density estimate" in Toyota bulletin T-SB-0166-19; the fix is the Fuel Density Learning Value reset (see the Service tab), not a battery disconnect.':'This doesn\'t match the fuel you buy; check the setting.'}`)}
   if(live['42']!=null&&(live['0C']||0)>500)add(live['42']>=13.2&&live['42']<=15,`Charging: ${live['42'].toFixed(1)} V with the engine running. ${live['42']<13.2?'Low.':live['42']>15?'High.':'Normal range.'}`);
   $('health').innerHTML=`<table><tbody>${h.join('')}</tbody></table>`}
 
@@ -1192,8 +1195,12 @@ const PRESETS=[
 const SLOTS={TT:{n:'Transmission temp (pan)',every:3000},TT2:{n:'Torque converter temp',every:3000},STEER:{n:'Steering angle',every:0},DRV:{n:'4WD position',every:2000},TILT:{n:'Truck tilt sensor (pitch)',every:0},TROLL:{n:'Truck tilt sensor (side)',every:0},FL:{n:'Tire front left',every:20000},FR:{n:'Tire front right',every:20000},RL:{n:'Tire rear left',every:20000},RR:{n:'Tire rear right',every:20000}};
 let slots=store.get('slots',null);if(!slots){slots={};const old=store.get('pin',null);if(old)slots.TT=old;store.set('slots',slots)}
 /* readings confirmed on this vehicle, built into the app so a new phone or link has them without scanning */
-const BUILT_IN={slots:{},wheels:null};
-for(const[k,v]of Object.entries(BUILT_IN.slots))if(!slots[k])slots[k]=v;
+const BUILT_IN={v:2,slots:{
+  TT:{hdr:'7E0',cmd:'2182',fx:'(((A*256)+B)*(7/100)-400)/10',unit:'F'},   // confirmed on Jay's truck 12/16/2026: 186 °F warm
+  TT2:{hdr:'7E0',cmd:'2182',fx:'(((C*256)+D)*(7/100)-400)/10',unit:'F'},  // confirmed: 187 °F warm
+  DRV:{hdr:'7B0',cmd:'211F',idx:0,map:{'192':'4L','64':'!HI'}}},          // byte A 0xC0 in 4L, 0x40 otherwise
+ wheels:null};
+if(VK==='tundra'){const ver=store.get('builtinV',0);for(const[k,v]of Object.entries(BUILT_IN.slots))if(!slots[k]||ver<BUILT_IN.v)slots[k]=v;if(ver<BUILT_IN.v){store.set('builtinV',BUILT_IN.v);store.set('slots',slots)}}
 $('lPre').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
 function loadPre(i){const p=PRESETS[i];$('lHdr').value=p.hdr;$('lCmd').value=p.cmd;$('lFx').value=p.fx;$('lUnit').value=p.unit;$('lInit').value=p.init||'';$('lDone').value=p.done||'';if(p.slot)$('lSlot').value=p.slot}
 $('lPre').onchange=e=>loadPre(+e.target.value);loadPre(0);
@@ -1227,10 +1234,10 @@ async function runCustom(p,quiet){const r=await runReq(p);if(r.err){if(!quiet)$(
 const slotLast={};
 async function pollSlots(){const groups={};for(const[k,p]of Object.entries(slots)){if(!p)continue;const key=[p.hdr,p.cmd,p.init||'',p.done||''].join('|').toUpperCase();(groups[key]=groups[key]||[]).push([k,p])}
   for(const[key,list]of Object.entries(groups)){const every=Math.min(...list.map(([k])=>SLOTS[k].every));if(slotLast[key]&&Date.now()-slotLast[key]<every)continue;slotLast[key]=Date.now();
-    const r=await runReq(list[0][1]);if(r.err)continue;for(const[k,p]of list){if(k==='DRV'){const m=p.map&&p.map[r.d[p.idx]];if(m)setDrive(m,true);continue}if(p.kind){const raw=decodeRaw(r.d,p.idx,p.kind);if(raw!=null){live[k]=Math.max(-1,Math.min(1,p.m*raw+p.c));liveT[k]=Date.now()}continue}try{const v=evalFx(p.fx,r.d);if(isFinite(v)){live[k]=toInternal(k,v,p.unit);liveT[k]=Date.now()}}catch(e){}}}}
+    const r=await runReq(list[0][1]);if(r.err)continue;for(const[k,p]of list){if(k==='DRV'){const m=p.map&&p.map[r.d[p.idx]];if(m==='!HI'){if(drive==='4L')setDrive('4H',true)}else if(m)setDrive(m,true);continue}if(p.kind){const raw=decodeRaw(r.d,p.idx,p.kind);if(raw!=null){live[k]=Math.max(-1,Math.min(1,p.m*raw+p.c));liveT[k]=Date.now()}continue}try{const v=evalFx(p.fx,r.d);if(isFinite(v)){live[k]=toInternal(k,v,p.unit);liveT[k]=Date.now()}}catch(e){}}}}
 const labP=()=>({hdr:$('lHdr').value,cmd:$('lCmd').value,fx:$('lFx').value,unit:$('lUnit').value,init:$('lInit').value,done:$('lDone').value});
 $('btnLab').onclick=async()=>{if(!elm.t)return($('labOut').textContent='Connect first (Simulator works for trying it out).');$('labOut').textContent='Asking…';await runCustom(labP(),false)};
-function pinNote(){if(typeof renderSaved==='function')setTimeout(renderSaved,0);const e=Object.entries(slots).filter(([,p])=>p);$('pinList').innerHTML=e.length?`<table><tbody>${e.map(([k,p])=>`<tr><td><b>${SLOTS[k].n}</b><div class="muted small">${esc(p.cmd)} @${esc(p.hdr)}${p.init?' · '+esc(p.init):''} · ${k==='DRV'?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' '+esc(Object.entries(p.map).map(([v,l])=>h2(+v)+'='+l).join(', ')):p.kind?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' ('+p.kind+'), auto-calibrated, match '+(p.r*100).toFixed(0)+'%':esc(p.fx)}</div></td><td style="text-align:right"><button data-unpin="${k}">Unpin</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">Nothing pinned yet.</p>'}
+function pinNote(){if(typeof renderSaved==='function')setTimeout(renderSaved,0);const e=Object.entries(slots).filter(([,p])=>p);$('pinList').innerHTML=e.length?`<table><tbody>${e.map(([k,p])=>`<tr><td><b>${SLOTS[k].n}</b><div class="muted small">${esc(p.cmd)} @${esc(p.hdr)}${p.init?' · '+esc(p.init):''} · ${k==='DRV'?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' '+esc(Object.entries(p.map).map(([v,l])=>h2(+v)+'='+(l==='!HI'?'not 4L':l)).join(', ')):p.kind?'byte '+'ABCDEFGHIJKLMNOP'[p.idx]+' ('+p.kind+'), auto-calibrated, match '+(p.r*100).toFixed(0)+'%':esc(p.fx)}</div></td><td style="text-align:right"><button data-unpin="${k}">Unpin</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted small">Nothing pinned yet.</p>'}
 $('btnPin').onclick=()=>{const k=$('lSlot').value;slots[k]=labP();store.set('slots',slots);pinNote();render()};
 $('pinList').onclick=e=>{const k=e.target.dataset.unpin;if(!k)return;delete slots[k];delete live[k];store.set('slots',slots);pinNote();render()};pinNote();
 
@@ -2382,9 +2389,9 @@ if(/^(file|content):/.test(location.protocol)){const b=document.createElement('d
   const m=document.querySelector('main');m&&m.parentNode.insertBefore(b,m)}
 /* ---------- settings & tabs ---------- */
 function showView(v){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('act',x.id==='v-'+v));window.scrollTo(0,0)}
-const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sFuelU:'fuelU',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
+const SET={sRatio:'ratio',sSteerFlip:'steerFlip',sTireLow:'tireLow',sRollFlip:'rollFlip',sGas:'gas',sUnits:'units',sTank:'tank',sAfr:'afr',sMpgCor:'mpgCor',sCool:'cool',sTrans:'trans',sVolt:'volt',sBaud:'baud',sWake:'wake',sFuelU:'fuelU',sFuelType:'fuelType',sSmooth:'smooth',sSmoothG:'smoothG',sChg:'chg',sAxle:'axle',sTire:'tire'};
 for(const[id,k]of Object.entries(SET))$(id).value=cfg[k];
-$('btnSave').onclick=()=>{for(const[id,k]of Object.entries(SET)){const v=$(id).value;cfg[k]=isNaN(+v)||['sUnits','sBaud','sWake','sSteerFlip','sRollFlip','sSmoothG','sFuelU'].includes(id)?v:+v}store.set('cfg',cfg);$('saveNote').textContent='Saved.';render();renderMaint()};
+$('btnSave').onclick=()=>{for(const[id,k]of Object.entries(SET)){const v=$(id).value;cfg[k]=isNaN(+v)||['sUnits','sBaud','sWake','sSteerFlip','sRollFlip','sSmoothG','sFuelU','sFuelType'].includes(id)?v:+v}store.set('cfg',cfg);$('saveNote').textContent='Saved.';render();renderMaint()};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&elm.t&&cfg.wake==='1'&&navigator.wakeLock&&!wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}});
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
