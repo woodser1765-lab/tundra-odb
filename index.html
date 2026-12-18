@@ -291,6 +291,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div id="codes"><p class="muted">Connect, then read codes. Stored, pending and permanent codes are all checked.</p></div>
     </div>
     <div class="card">
+      <h2>Since the last reset</h2>
+      <div class="row"><button id="btnSince">Check</button><span id="sinceNote" class="muted small"></span></div>
+      <div id="since"><p class="muted small">Reads how far the truck has gone, and how long the engine has run, since trouble codes were last cleared. Clearing codes, a scan tool reset or disconnecting the battery usually sets these back to zero, so small numbers mean a recent reset. Read-only.</p></div>
+    </div>
+    <div class="card">
       <h2>Emissions readiness</h2>
       <div class="row"><button id="btnReady">Check readiness</button></div>
       <div id="ready"><p class="muted">Shows which self-tests (monitors) have finished. Incomplete monitors can fail an inspection even with no codes.</p></div>
@@ -785,7 +790,7 @@ class SimT{
       '01':[window.__simMil?0x81:0x00,0x07,0x65,0x04],'04':[r(s.load*2.55)],'05':[r(s.cool+40)],'06':[128+3],'07':[128+5],'08':[128+2],'09':[128+6],
       '0B':[r(40+s.load/2)],'0C':[(r(s.rpm*4)>>8)&255,r(s.rpm*4)&255],'0D':[r(s.kph)],'0E':[r((10+64)*2)],'0F':[r(28+40)],
       '10':[(r(s.maf*100)>>8)&255,r(s.maf*100)&255],'11':[r((12+s.kph/5)*2.55)],'1F':[0,r(s.t)&255],'21':[0,0],'2F':[r(0.62*255)],
-      '31':[0x0C,0x80],'33':[101],'42':[0x37,0x6E],'46':[r(25+40)],'52':[0xC7]}[p];
+      '31':[0x0C,0x80],'30':[0x14],'4E':[0x01,0x2C],'4D':[0,0],'33':[101],'42':[0x37,0x6E],'46':[r(25+40)],'52':[0xC7]}[p];
       if(!v)return'NO DATA';return this.frame('7E8',[0x41,parseInt(p,16),...v])}
     if(c==='03')return this.frame('7E8',window.__simMil?[0x43,1,0x01,0x71]:[0x43,0]);
     if(c==='07')return this.frame('7E8',[0x47,1,0x01,0x71]);
@@ -2368,6 +2373,25 @@ $('btnAllCodes').onclick=async()=>{if(!elm.t)return setStat('Connect first','');
   $('allCodes').innerHTML=`<h3 style="margin-top:12px">All modules: ${res.length} answered, ${tot} code${tot===1?'':'s'}</h3>`+(res.length?`<table><tbody>${res.map(r=>`<tr><td><b>${esc(r.n)}</b><div class="muted small">${esc(r.h)} · ${r.via}</div></td><td>${r.out.length?r.out.map(c=>`<div><span class="code">${c.code}</span> ${esc(dtcDesc(c.code.slice(0,5)))}${c.st?` <span class="muted small">(${esc(c.st)})</span>`:''}</div>`).join(''):'<span class="pill ok">No codes</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No module answered a trouble-code request. Some Toyota modules only answer Techstream.</p>')+
     `<p class="muted small">Read-only requests. Codes from body, ABS and other modules don't light the check-engine light. Letters after the dash are the fault type. Run "Body gateway 750: every sub-address" on the Toyota PIDs tab first to include those modules.</p>`};
 $('tiles').addEventListener('click',e=>{if(!e.target.closest('[data-fuelu]'))return;cfg.fuelU=cfg.fuelU==='gph'?'mpg':'gph';store.set('cfg',cfg);const sel=$('sFuelU');if(sel)sel.value=cfg.fuelU;render()});
+
+
+/* ---------- since last reset: standard read-only PIDs 31, 4E, 30, 21, 4D ---------- */
+async function pid2(p){const x=pick(parse(await send('01'+p)),0x41);if(!x||x.data[1]!==parseInt(p,16))return null;return x.data.slice(2)}
+function sinceHist(){return store.get('sinceHist',[])}
+function renderSince(r){const H=sinceHist();const mi=k=>(k*KM2MI).toLocaleString(undefined,{maximumFractionDigits:0});
+  const row=(l,v)=>`<tr><td>${l}</td><td style="text-align:right"><b>${v}</b></td></tr>`;let h='';
+  if(r){const hrs=r.min!=null?(r.min/60):null;let when='';
+    if(r.min!=null&&r.min<65535){when=' The engine has run about '+hrs.toFixed(1)+' hours since then.'}
+    h+='<table><tbody>'+[r.km!=null?row('Distance since codes cleared',mi(r.km)+' mi'+(r.km>=65535?' (or more: this counter stops at 40,722 mi)':'')):'',r.min!=null?row('Engine run time since cleared',r.min>=65535?'45 days or more (counter maxed)':hrs.toFixed(1)+' h ('+r.min+' min)'):'',r.wu!=null?row('Warm-ups since cleared',r.wu+(r.wu>=255?' or more':'')):'',r.milKm!=null?row('Distance with check-engine light on',mi(r.milKm)+' mi'):'',r.milMin!=null?row('Time with check-engine light on',r.milMin+' min'):''].join('')+'</tbody></table>';
+    if(r.km!=null)h+=`<p class="small">${r.km<16?'<b>A reset happened within the last few miles.</b>':r.km<800?'<b>A reset happened recently</b>, about '+mi(r.km)+' miles ago.':'No recent reset: the last one was about '+mi(r.km)+' miles ago.'}${when}</p>`}
+  if(H.length)h+='<h3 style="margin-top:10px">Earlier checks</h3><table><tbody>'+H.slice(-8).reverse().map(x=>`<tr><td class="small">${new Date(x.t).toLocaleString()}</td><td class="small" style="text-align:right">${x.km!=null?mi(x.km)+' mi':'—'} · ${x.min!=null?(x.min/60).toFixed(1)+' h':'—'}</td></tr>`).join('')+'</tbody></table>';
+  if(h)$('since').innerHTML=h}
+$('btnSince').onclick=async()=>{if(!elm.t)return($('sinceNote').textContent='Connect first.');$('sinceNote').textContent='Reading…';
+  const u16=d=>d&&d.length>=2?d[0]*256+d[1]:null,u8=d=>d&&d.length?d[0]:null;
+  const r={km:u16(await pid2('31')),min:u16(await pid2('4E')),wu:u8(await pid2('30')),milKm:u16(await pid2('21')),milMin:u16(await pid2('4D')),t:Date.now()};
+  if(r.km==null&&r.min==null){$('sinceNote').textContent='The engine computer didn\'t answer these. Turn the key to ON (or start the engine) and try again.';return}
+  const H=sinceHist();H.push({t:r.t,km:r.km,min:r.min,wu:r.wu});store.set('sinceHist',H.slice(-50));$('sinceNote').textContent='';renderSince(r)};
+renderSince(null);
 
 /* ---------- saved readings summary ---------- */
 function renderSaved(){const box=$('savedSum');if(!box)return;const items=[];
