@@ -1017,7 +1017,7 @@ async function startWatch(){
   }
   return true}
 async function logStart(o){
-  sl.state=null;sl.session=true;
+  sl.state=null;sl.session=true;m6NewStart();
   const t=o.crankAt||Date.now(),lr=lastRun?{...lastRun}:null;
   const cool=await readOnce('05'),fuel=await readOnce('2F'),iat=await readOnce('0F');
   const e={t,crank:o.crank==null?null:+o.crank.toFixed(2),fail:!!o.fail,rest:o.rest!=null?+o.rest.toFixed(2):null,vmin:o.vmin!=null?+o.vmin.toFixed(2):null,
@@ -1100,7 +1100,7 @@ function tileHTML(code){
   let k,v=null,u='',d=0,stale=false,na=false;
   if(code==='GEAR')return gearTile();
   if(code==='TT'||code==='TT2'){k=code==='TT'?'Trans temp (pan)':'Converter temp';if(!slots[code])na=true;else if(live[code]!=null){const x=sv(code);[v,u]=cfg.units==='us'?[C2F(x),'°F']:[x,'°C'];stale=Date.now()-liveT[code]>20000}else u=cfg.units==='us'?'°F':'°C'}
-  else if(code==='MIS'){k='Misfires this drive';if(m6&&m6.misTot!=null)v=m6.misTot;else na=!!elm.t&&!!m6&&m6.misSup===false;u='count'}
+  else if(code==='MIS'){k='Misfires this start';if(m6&&m6.misTot!=null)v=m6.misTot;else na=!!elm.t&&!!m6&&m6.misSup===false;u='count'}
   else if(code==='MPG'&&cfg.fuelU==='gph'){const us=cfg.units==='us';k='Fuel burn (tap for '+(us?'MPG':'L/100km')+')';const g=sv('GPH',gphNow);if(g!=null){v=us?g:g*3.78541;d=us?2:1}u=us?'gal/hr':'L/h';na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
   else if(code==='MPG'){k=(cfg.units==='us'?'Instant MPG':'Instant L/100km')+' (tap for '+(cfg.units==='us'?'gal/hr':'L/h')+')';const m=sv('MPG',mpgNow);if(m!=null){v=cfg.units==='us'?m:(m>0?235.215/m:0);d=1}na=!supported.has('10')&&!supported.has('5E')&&!!elm.t}
   else{const p=P[code];k=p.n;d=p.d;if(!supported.has(code)&&elm.t)na=true;if(live[code]!=null){[v,u]=disp(code,sv(code));stale=Date.now()-liveT[code]>20000}else u=disp(code,0)[1]}
@@ -2078,7 +2078,7 @@ function midName(m){const sens=(k)=>`bank ${Math.floor((k-1)/4)+1} sensor ${((k-
   if(m>=0x41&&m<=0x50)return'O2 sensor heater, '+sens(m-0x40);if(m>=0x61&&m<=0x64)return'Heated catalyst, bank '+(m-0x60);
   if(m>=0x71&&m<=0x74)return'Secondary air injection '+(m-0x70);if(m>=0x81&&m<=0x84)return'Fuel system, bank '+(m-0x80);
   if(m===0xA1)return'Misfire, all cylinders';if(m>=0xA2&&m<=0xAD)return'Misfire, cylinder '+(m-0xA1);return'Monitor $'+h2(m)}
-var m6={hist:store.get('m6h',[]),last:null,session:false,misT:0,misPrev:null,misTot:null,sup:null,misSup:null,conT:Date.now(),busy:false};
+var m6={hist:store.get('m6h',[]),last:null,session:false,misT:0,misPrev:null,misTot:null,misBase:null,misEcu:null,misStart:null,misCyl:null,sup:null,misSup:null,conT:Date.now(),busy:false};
 async function m6Support(){const sup=new Set();
   for(const base of[0,0x20,0x40,0x60,0x80,0xA0,0xC0,0xE0]){const x=pick(parse(await send('06'+h2(base),3000)),0x46);if(!x||x.data.length<6||x.data[1]!==base)break;
     const b=x.data.slice(2,6);for(let i=0;i<32;i++)if(b[i>>3]&(0x80>>(i&7)))sup.add(base+i+1);if(!sup.has(base+0x20))break}
@@ -2097,8 +2097,14 @@ async function m6ReadAll(quiet){if(m6.busy||!elm.t)return;m6.busy=true;try{
   const t=Date.now();m6.last={t,recs};m6.hist.push({t,recs:recs.map(r=>[r.mid,r.tid,+r.v.toPrecision(6),+r.min.toPrecision(6),r.max==null?null:+r.max.toPrecision(6),r.unit])});
   if(m6.hist.length>40)m6.hist.shift();store.set('m6h',m6.hist);m6MisUpdate(recs);
   if(!quiet)$('m6Note').textContent=`Read ${recs.length} test results.`;renderM6()}finally{m6.busy=false}}
+/* The truck's own counter (Mode 06 TID $0C) covers its "last/current driving cycle", which can span several
+   short starts. Count per engine start instead: take the counter at each start as a baseline. */
+function m6NewStart(){const st=store.get('m6mis',null);m6.misBase=m6.misPrev?{...m6.misPrev}:(st&&st.now)||{};m6.misStart=Date.now();m6.misT=0}
 function m6MisUpdate(recs){const cur=recs.filter(r=>r.mid>=0xA2&&r.mid<=0xAD&&r.tid===0x0C);if(!cur.length)return;
-  const now={};for(const r of cur)now[r.mid-0xA1]=r.v;m6.misTot=Object.values(now).reduce((a,b)=>a+b,0);
+  const now={};for(const r of cur)now[r.mid-0xA1]=r.v;m6.misEcu=Object.values(now).reduce((a,b)=>a+b,0);
+  if(m6.misBase==null){const st=store.get('m6mis',null);m6.misBase=(st&&st.now)||{...now}}
+  const per={};for(const c in now){const b=m6.misBase[c]||0;if(now[c]<b)m6.misBase[c]=0;per[c]=now[c]-(m6.misBase[c]||0)}  // counter went back down = truck started a new cycle
+  m6.misCyl=per;m6.misTot=Object.values(per).reduce((a,b)=>a+b,0);store.set('m6mis',{t:Date.now(),now});
   if(m6.misPrev){const bad=Object.entries(now).filter(([c,v])=>v-(m6.misPrev[c]||0)>=5).map(([c])=>c);
     if(bad.length&&running0())speak('mis',`Misfires on cylinder ${bad.join(' and ')}.`,300000)}
   m6.misPrev=now}
@@ -2112,9 +2118,10 @@ function renderM6Mis(cur){const L=m6.last;if(!L){$('m6Mis').innerHTML='';return}
   const ks=Object.keys(cyl).map(Number).sort((a,b)=>a-b);if(!ks.length){$('m6Mis').innerHTML='';return}
   const cell=v=>v==null?'—':v>0?`<b style="color:#ffb547">${v}</b>`:'0';
   $('m6Mis').innerHTML=`<h3 style="margin-top:12px">Misfires by cylinder</h3><div style="overflow-x:auto"><table><thead><tr><th></th>${ks.map(k=>`<th class="num">Cyl ${k}</th>`).join('')}</tr></thead><tbody>
-    <tr><td>This drive</td>${ks.map(k=>`<td class="num">${cell(cyl[k][0x0C])}</td>`).join('')}</tr>
+    ${m6.misCyl?`<tr><td>Since this engine start</td>${ks.map(k=>`<td class="num">${cell(m6.misCyl[k])}</td>`).join('')}</tr>`:''}
+    <tr><td>Truck's counter (current/last drive cycle)</td>${ks.map(k=>`<td class="num">${cell(cyl[k][0x0C])}</td>`).join('')}</tr>
     <tr><td>Average, last 10 drives</td>${ks.map(k=>`<td class="num">${cell(cyl[k][0x0B])}</td>`).join('')}</tr></tbody></table></div>
-    <p class="muted small">A few counts now and then is normal. A cylinder that keeps climbing points at that cylinder's spark plug, coil or injector.</p>`}
+    <p class="muted small">The truck's own counter can run across several short starts, so "Since this engine start" is the one to watch. A few counts now and then is normal. A cylinder that keeps climbing points at that cylinder's spark plug, coil or injector.</p>`}
 function renderM6(){const L=m6.last||(m6.hist.length?{t:m6.hist[m6.hist.length-1].t,recs:m6.hist[m6.hist.length-1].recs.map(a=>({mid:a[0],tid:a[1],v:a[2],min:a[3],max:a[4],unit:a[5]}))}:null);
   if(!L){$('m6Out').innerHTML='<p class="muted">No results yet. Connect with the engine running and tap Read now.</p>';$('m6Mis').innerHTML='';return}
   if(!m6.last)m6.last=L;renderM6Mis();
